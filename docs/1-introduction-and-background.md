@@ -1,32 +1,33 @@
 ## TrainCache 介绍
 
-TrainCache 是面向 K8s 训练 Job 全程的数据流加速器。工业界把数据预热做成启动时的一次性操作，预热完成后不再管理；训练 Pod 落到节点后，epoch 中后期出现的 data stall 没有组件处理。
+TrainCache 为 Kubernetes 训练 Job 提供块级预热、调度门控、节点评分与训练中的持续预取。数据源是 S3 兼容对象存储，训练进程通过 hostPath 读取本地缓存与内核 page cache。
 
-TrainCache 把启动预取扩展到训练全程，分两段：
+### 调度与训练两段数据流
 
-- 调度阶段：按 Job 实际消费的数据子集，以块粒度向候选节点预热，按细粒度就绪度门控并给作业打分；节点准备超时则自动降级。
-- Pod 调度到节点后：Agent 按消费顺序持续预取后续块；epoch 切换或 shuffle 重排时按新顺序重新预取。
+Job 提交后，DataSet 声明数据子集，WarmupTask 记录 Pod 的候选节点与启动窗口。Controller 向候选节点 Agent 下发块级预热指令，根据已校验并持久化的块数决定 SchedulingGate 放行或超时降级。Scheduler 用带位置衰减的节点就绪度评分选择落点。
 
-收益用 makespan 与分阶段曲线量化，对照组是真实部署的 Fluid 和 JuiceFS，同样负载下跑分。
+Pod 启动后，DataLoader 钩子通过 Unix Socket 上报实际消费块和阶段切换。Agent 按消费游标预取后续块，默认邻域为 16 块；epoch、shuffle 或 curriculum 切换时安装新顺序。缓存未命中时由 Agent 回源，预取降级不改变读取正确性。
 
-#### 定位
+### 代码与部署形态
 
-- 对照：Fluid（Dataset/DataLoad/Runtime 加缓存亲和调度）与 JuiceFS 社区版作为真实对照组部署跑分。
-- 测量：核心指标四个，Job 从提交到跑起第一个 step 的时间、整个 epoch 的 makespan、训练全程的 dataloader stall 占比、缓存命中率分阶段曲线。预热时重复搬运的字节计入成本；允许阴性结论，实验开始前预注册假设。
-- 改进去向：现勘证实的缺口以测量数据支撑，向 Fluid 提 issue/PR。
+Controller、Scheduler、webhook 和 Agent 分进程运行；Agent 以 DaemonSet 部署。S3 客户端使用 minio-go，源站与合并回源网关分别配置。
 
-范围边界：TrainCache 的交付物是预热、门控、打分与节点内持续预取，数据源保持 S3 对象存储，训练读取仍走本地盘与 page cache；功能验证在 CPU 训练循环上完成，不需要 GPU；epoch 是 Pod 内部循环，阶段切换作为节点内缓存策略实现，不进 K8s 调度路径。
+网关默认关闭。配置 `TRAINCACHE_GATEWAY_ENDPOINT` 后，Agent 的 `GetObject` 与 `GetRange` 路由到网关；网关不可用且未写出字节时同次直连源站。`Put`、`Delete`、`GetETag`、`PutIfMatch`、`List` 始终直连源站，快照 CURRENT 由源站条件写提交。
 
-## 外部事实
+下载器默认将每块拆成四条 Range GET 并行读取。条件写探测默认关闭；指标 `traincache_objectstore_conditional_write_supported=0` 在未开启探测时也成立。
 
-- Fluid 的缓存亲和度是粗粒度二进制加事后注入：Pod 引用了 Dataset A，节点装了 A 的 Runtime 就加分，没装不加分；Pod 创建后才由 webhook 往 spec 里加 nodeAffinity，Pod 自带 affinity/nodeSelector 时跳过注入。判定只看「节点上有没有这个 Dataset 的 runtime/缓存」，缓存了多少比例、哪些块不参与加分。
-- 预热与调度互盲：DataLoad 得不到调度信息，拿不到「哪个 Job 需要哪些分片」，只能手动拉全量；webhook 注入亲和时只检查节点上有没有 Runtime，不检查数据拉了多少、拉了哪几块，可能把 Job 派到「Runtime 开着但数据只拉了 10%」的节点。工业方案的预热针对整个 Dataset 或某个 prefix，不针对具体 Job 要读的分片；预热是独立、手动创建的 CRD，调度不按 DataLoad 的块级进度门控。
-- JuiceFS 社区版只有单机本地缓存，分布式缓存组（一致性哈希环、peer 间共享块）、IORPC、RDMA 都是企业版能力，实测边界见现勘报告的能力边界四方对比一节。
-- 2026 年训练数据加载的主流形态：数据打包成百 MB 级分片（webdataset tar 或 Mosaic MDS），确定性 shuffle（用种子控制）下顺序流式读取，不再是百万小文件的元数据压力场景。训练主负载是「百 MB 分片 + 真实 DataLoader」。
-- 数据并行下的分片对应：整份数据被所有 Pod 合起来跑一遍，每个 Pod 只跑自己的分片，Pod 之间不重复。预热要按 Pod 分片对应到候选节点，每个候选节点只预热它要承接的那部分。
+### Fluid 与 JuiceFS 实测边界
 
-## TrainCache 要补的缺口
+现勘使用 Kubernetes v1.37.0、Fluid 1.1.0-alpha.9 与 JuiceFS CE 1.3.0，数据为 16 个约 126MiB 的 tar 对象，合计约 2.0GiB。
 
-1. 训练全程的数据流没有组件加速：工业方案把预热当成启动时的一个动作，预热完之后训练 Pod 靠自己读 page cache 和回源。epoch 中后期 page cache 失效、shuffle 之后顺序被打乱、热子集被换出，都会再次造成 data stall，此时 Pod 已在节点上运行，没有组件再为它提前拉数据。
-2. 预热与调度不联动：工业方案先手动 DataLoad、再靠二进制亲和选节点，这两步之间缺少「Job 即将调度 → 向哪几个候选节点预热它需要的那些块 → 块级就绪度决定何时放行/如何打分 → 超时如何降级」的控制回路。
-3. 预热成本没有记录：向 2–3 个候选节点重复预热有 2–3 倍字节与带宽代价，什么情况下这笔代价值得，没有公开曲线。
+该组合的 webhook 对训练 Pod 零注入，未增加 FUSE sidecar、nodeAffinity 或 nodeSelector。挂载由 Fluid CSI 与节点上的 FUSE Pod 完成；`JuiceFSRuntime.status.cacheAffinity` 记录 `preferredDuringSchedulingIgnoredDuringExecution`、weight 100、required 为空，未写入训练 Pod。这一结果描述实测版本；Fluid 文档还描述其他 Runtime 与场景的注入行为。
+
+Pod 创建、调度和容器启动均发生在 08:33:39Z。DataLoad 在之后手动执行，调度器不读取块级预热进度。三 epoch 换序读实验中，三个切换点的客户端日志、Dataset cached 字段和 UFS 流量均未出现超前于读取的自动预取。热 epoch 命中 page cache，流量观测的区分力受限，自动预取缺失的日志证据更强。
+
+JuiceFS CE 1.3.0 在本地缓存模式下完成裸挂载冷读、warmup 与热读。ACK ack-fluid 与 JuiceFS EE 的缓存组、亲和调度和定时 DataLoad 只保留文档级能力记录，没有该仓库内的实测证据。
+
+### 设计与验证入口
+
+`2-three-layer-architecture.md` 描述控制面、节点 Agent 与数据源的当前接口；`3-field-survey.md` 给出现勘版本、实验读数与证据强度；`0-cloud-object-storage-deployment.md` 保留源站、网关、Secret、webhook 与验收配置。
+
+训练读取使用本地盘，验证可在 CPU 训练循环中完成。epoch 是 Pod 内消费阶段，阶段切换进入节点内预取策略。

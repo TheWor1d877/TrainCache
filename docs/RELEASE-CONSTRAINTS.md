@@ -2,214 +2,81 @@
 
 ## 版本
 
-- git tag `vX.Y.Z` 是版本号唯一来源。
-- 镜像 tag、二进制版本（`-X main.version`）、`CHANGELOG.md` 版本标题三处逐字一致。
-- `CHANGELOG.md` 发版前补条目，`dev` 的日常提交不写。
-- 查旧版本接口用 `git show <tag>:<path>`。
+| 位置 | 取值 |
+|---|---|
+| git tag | `vX.Y.Z`，版本号的唯一来源 |
+| 镜像 tag | 与 tag 逐字相同的 `vX.Y.Z`；发布清单里的镜像引用一律用 `@sha256:<digest>` |
+| 二进制版本 | 构建期用 `-X main.version=<tag>` 写入；六个组件的 `main` 包各有一份 `var version = "dev"` 供覆盖 |
+| `CHANGELOG.md` 版本标题 | `## [vX.Y.Z] - YYYY-MM-DD` |
+| `chart/traincache/Chart.yaml` 的 `appVersion` | 等于最新 git tag |
+| `chart/traincache/Chart.yaml` 的 `version` | chart 独立版本号，与 `appVersion` 分开递增 |
+
+- `hack/verify-release-metadata.sh` 以最新 git tag 为基准校验上述取值：`controller/deploy` 里的镜像只允许 `dev`、该 tag 或 digest；`kustomization.yaml` 的 `newTag` 只允许 `dev` 或该 tag；chart 五个镜像的默认 tag 等于 `newTag`；六个 Dockerfile 的 `ARG VERSION` 默认值等于该 tag，且不得出现 registry 参数。
+- `CHANGELOG.md` 发版前补 `vX.Y.Z` 条目，`dev` 的日常提交不写。版本标题唯一、按版本号降序、日期为 `YYYY-MM-DD`；`## 未发布` 至多一个且排在最前，发版时改成 `vX.Y.Z`。Release 正文取该版本标题下的段落，取不到则 tag job 失败。
+- 版本号在 Release 转正那一刻才算用掉。候选构建、晋升、附件上传阶段的失败都不消耗版本号，重跑同一个 tag job 仍用同一个版本号。查旧版本接口用 `git show <tag>:<path>`。
 
 ## 镜像
 
-### 组件与名字
+### 组件与镜像名
 
-| 组件               | Dockerfile                               | 镜像名                                              |
-|--------------------|------------------------------------------|-----------------------------------------------------|
-| controller-manager | `controller/deploy/manager/Dockerfile`   | `ghcr.io/thewor1d877/traincache/controller-manager` |
-| webhook            | `controller/deploy/webhook/Dockerfile`   | `ghcr.io/thewor1d877/traincache/webhook`            |
-| kube-scheduler     | `controller/deploy/scheduler/Dockerfile` | `ghcr.io/thewor1d877/traincache/kube-scheduler`     |
-| traincache-agentd  | `agent/Dockerfile`                       | `ghcr.io/thewor1d877/traincache/traincache-agentd`  |
-| traincache-gateway | `gateway/Dockerfile`                     | `ghcr.io/thewor1d877/traincache/traincache-gateway` |
-| checkpointd        | `checkpoint/Dockerfile`                  | `ghcr.io/thewor1d877/traincache/traincache-checkpointd` |
+| 组件 | Dockerfile | 镜像名 |
+|---|---|---|
+| controller-manager | `controller/deploy/manager/Dockerfile` | `ghcr.io/thewor1d877/traincache/controller-manager` |
+| webhook | `controller/deploy/webhook/Dockerfile` | `ghcr.io/thewor1d877/traincache/webhook` |
+| kube-scheduler | `controller/deploy/scheduler/Dockerfile` | `ghcr.io/thewor1d877/traincache/kube-scheduler` |
+| traincache-agentd | `agent/Dockerfile` | `ghcr.io/thewor1d877/traincache/traincache-agentd` |
+| traincache-gateway | `gateway/Dockerfile` | `ghcr.io/thewor1d877/traincache/traincache-gateway` |
+| traincache-checkpointd | `checkpoint/Dockerfile` | `ghcr.io/thewor1d877/traincache/traincache-checkpointd` |
 
-镜像名固定，不带镜像站前缀。仓库内任何文件不写私有 registry 域名。
-
-checkpointd 没有自己的 Deployment：它由准入注入到训练 Pod 当 sidecar。它的 digest 写进清单里的 `traincache-checkpoint-image` ConfigMap（键 `checkpointImage`），webhook 读它作为注入镜像的发布默认值。
+- 镜像名固定，不带镜像站前缀；仓库内任何文件不写私有 registry 域名。
+- checkpointd 没有自己的 Deployment，由准入注入训练 Pod 当 sidecar。它的 digest 写进 ConfigMap `traincache-checkpoint-image`（键 `checkpointImage`），webhook 用环境变量 `CHECKPOINT_IMAGE` 读取，作为注入镜像的发布默认值。
 
 ### 构建
 
-从仓库根构建。Dockerfile 的 `VERSION` 默认值是当前版本，与最新 git tag 逐字一致（`hack/verify-release-metadata.sh` 核对）；候选与发布构建时传目标版本号，也就是随后要打的 tag：
-
-```bash
-docker build -f agent/Dockerfile \
-  --build-arg VERSION=vX.Y.Z \
-  -t ghcr.io/thewor1d877/traincache/traincache-agentd:vX.Y.Z .
-```
-
-基础镜像从 docker.io 拉取，走宿主 docker daemon 的 `registry-mirrors`，构建命令不带 registry 参数。
-
-本机构建用 `hack/build-images.sh`：`TAG` 默认与仓库清单的镜像标签一致，参数给组件名只构建子集。脚本先把基础镜像准备成官方短名，本机只有带镜像站前缀的同名副本时执行 `docker tag` 复用，不产生网络访问；两种名字都不在本机时立即报错，并给出 `docker pull` 与 `docker tag` 两条处理命令。
+- 从仓库根构建，`ARG VERSION` 的默认值等于最新 git tag；候选构建与发布构建显式传随后要打的 tag，例如 `docker build -f agent/Dockerfile --build-arg VERSION=vX.Y.Z -t ghcr.io/thewor1d877/traincache/traincache-agentd:vX.Y.Z .`。
+- 基础镜像在 Dockerfile 里写官方短名，从 docker.io 拉取，走宿主 docker daemon 的 `registry-mirrors`，构建命令不带 registry 参数。
+- 本机批量构建用 `hack/build-images.sh`：环境变量 `TAG` 默认取仓库清单的版本标签，位置参数给组件名（`manager`、`webhook`、`scheduler`、`agent`、`gateway`、`checkpoint`）只构建子集。脚本先把基础镜像补成官方短名，本机只有带镜像站前缀的同名副本时用 `docker tag` 复用；两种名字都不在本机时立即失败，并打印 `docker pull` 与 `docker tag` 两条处理命令。每个镜像带标签 `io.traincache.src-fp`，值是构建时的源码指纹。
 
 ### 清单
 
-- 仓库内清单与 kustomization 的 `images:` 统一写同一个版本标签（取最新 git tag），集群内所有组件镜像同一版本，用 `kustomize build controller/deploy` 渲染。两处标签必须一致，`apply -k` 会用 kustomization 的标签覆盖 per-component 清单里的镜像引用。
-- 发布清单由 kustomize `images:` 把五个 Deployment 的镜像改成 `@sha256:<digest>`，checkpointd 的 digest 由 overlay 的 patch 写进 `traincache-checkpoint-image` ConfigMap，不手改组件 YAML。
-- 候选镜像另打 `sha-<7 位短 sha>` 标签，供人工复现候选；清单与发布物只用 `@sha256` 引用，不出现 `sha-<短 sha>`。
-- kind 环境用 `./hack/kind-load.sh <cluster> <image>` 导入同名镜像（单平台导出，不用 `kind load docker-image`），清单的 `imagePullPolicy` 是 `IfNotPresent`。
-- 同一批对象另有 Helm chart `chart/traincache`：values 默认值与清单逐项一致，`make verify-chart` 比较两边渲染结果，默认 values 下除 Namespace 外必须完全相等。chart 不注入 Helm 自有标签，否则两边无法对齐。
+- 仓库清单与 `controller/deploy/kustomization.yaml` 的 `images:` 写同一个版本标签。kustomization 的 `images:` 覆盖各组件清单里的镜像引用，渲染用 `kubectl kustomize controller/deploy`；组件 YAML 里的标签不手改。
+- 发布清单一律用 digest：`hack/render-install.sh <版本> <manager> <webhook> <scheduler> <agent> <gateway> <checkpoint> [输出]` 收六个 digest，把四个 Deployment 与 Agent 的 DaemonSet 的镜像改成 `@sha256:<digest>`，再 patch `traincache-checkpoint-image` 写入 checkpointd 的 digest。输出默认 `install.yaml`。候选镜像另打 `sha-<7 位短 sha>` 标签供人工复现，清单与发布物只出现 `@sha256`。
+- kind 环境（在 Docker 里跑 Kubernetes 的本地集群工具）用 `hack/kind-load.sh <cluster> <image>...` 导入镜像，单平台导出；清单的 `imagePullPolicy` 是 `IfNotPresent`，节点沿用同名旧镜像，换 digest 才会重拉。
 
 ### Helm chart
 
-- chart 用独立版本号（`Chart.yaml` 的 `version`），`appVersion` 指向当前发布版本，与最新 git tag 逐字一致（`hack/verify-release-metadata.sh` 核对）。
-- 只改模板与 values 不改镜像内容，因此不重发镜像、不占用新版本号，也不写 `CHANGELOG.md`。
-- values 的镜像默认 tag 与 kustomization 的 `newTag` 同源，默认 digest 必须为空；发布安装用 `--set images.<组件>.digest=sha256:...` 覆盖。
-- CRD 放在 `crds/`：`helm install` 时创建，`helm upgrade` 不更新，`helm uninstall` 不删除。升级 CRD 用 `kubectl apply -f chart/traincache/crds/`。
-- chart 不带 Namespace 对象，安装用 `--create-namespace`；scheduler 固定在 `kube-system`，不跟随 Release namespace；网关副本固定 1，不提供 values。
+- chart 在 `chart/traincache`，values 默认值与 `controller/deploy` 的渲染结果逐项一致，`make verify-chart` 比对两边，默认 values 下除 Namespace 外必须完全相等。chart 不注入 Helm 自有标签。
+- chart 只改模板与 values 时不改镜像内容：不重发镜像、不占用版本号、不写 `CHANGELOG.md`。
+- values 的镜像默认 tag 与 kustomization 的 `newTag` 同源，六个 digest 默认为空字符串；发布安装用 `--set images.<组件>.digest=sha256:...` 覆盖，`webhook.checkpointImage.digest` 覆盖注入的 checkpointd。
+- CRD 放在 `chart/traincache/crds/`：`helm install` 时创建，`helm upgrade` 不更新，`helm uninstall` 不删除。升级 CRD 用 `kubectl apply -f chart/traincache/crds/`。
+- chart 不带 Namespace 对象，安装用 `--create-namespace`；scheduler 固定在 `kube-system`，不跟随 Release namespace；网关副本固定 1，不提供 values。对象名固定（ServiceAccount、ClusterRole、ConfigMap 等），同一集群只装一个 release。
 
 ## 发布
 
-### GHCR
+### registry
 
-- 首次 push 自动建包，不需要预建仓库；路径全小写，namespace 是 GitHub 账号。
-- 推送方需要 `packages: write` 权限。
-- package 可见性改 Public 后匿名可拉。仓库 public 不等于 package public。
+- 镜像托管在 GHCR（GitHub Container Registry），路径 `ghcr.io/thewor1d877/traincache/<组件>`，namespace 是 GitHub 账号 `thewor1d877`，全小写，首次 push 自动建包。
+- 推送方需要 `packages: write` 权限；CI 用 `GITHUB_TOKEN` 登录 `ghcr.io`。
+- package 可见性改成 Public 后匿名可拉。仓库 public 不等于 package public。`release-smoke` 在临时 kind 集群里按 digest 匿名拉镜像，package 不是 Public 时装机段失败。
 
 ### 产物
 
-- 全部镜像 `docker save` 进同一个 tar，共享基础层只存一份。
-- tar 保留 GHCR 全名，导入后与清单引用逐字相同，不需要 retag。
-- 只发 linux/amd64。
-- 清单用 digest（`@sha256:`）引用。tag 配 `IfNotPresent` 时节点沿用同名旧镜像，换 digest 才会重拉。
-- 发布包不含 `controller/deploy/observability/`，也不含 minio、busybox、kindest/node 和对象存储。
-- `install.yaml` 与两个 CLI 由候选构建产出，tag 晋升后连同单 tar、`SHA256SUMS` 挂到 Release，不入库。
-- 候选 artifact 不含 Helm chart：chart 随仓库分发，模板与 values 改动不产生新镜像，暂不进 Release 资产。
-
-## CI
-
-五个 workflow 都在 `.github/workflows/`，依次负责合入门禁、候选构建、候选验证、tag 晋升与发布。
-
-base 是 main 的 PR 自动触发 `e2e.yml`。门禁是代码在 kind 集群里能跑通，跑绿才合入 main。
-
-main 上手动触发 `release-candidate.yml`，输入 `version=vX.Y.Z`。它构建全部镜像并推 `:sha-<7 位短 sha>` 标签（VERSION 烤进二进制），渲染 `install.yaml`，编译两个 CLI，上传 artifact `release-candidate-<短 sha>`，artifact 里含 `candidate.json`。
-
-候选构建完成后 `release-smoke.yml` 触发，`workflow_run` 监听 `release-candidate` 成功。验证内容是候选文件齐全、六个 digest 可解析、装机链路通。通过就进入下一步；失败就在没改代码的前提下重跑同一 sha 的候选与 smoke。
-
-main 上打 tag `vX.Y.Z` 并推送会触发 `release.yml`。它找同一 sha 的候选，断言 `candidate.json` 的 version 与 tag 逐字相等，再断言同一 sha 有成功的 release-smoke run；缺任一条就停在这一步。断言全过就把候选 digest 晋升成 `:vX.Y.Z`，以 draft 建 Release，五个发布物上传成功后翻成正式版。
-
-人工的闸门在打 tag 这一步：推送 `vX.Y.Z` 就等于放行发布。
-
-| 文件 | 触发 |
+| 文件 | 内容 |
 |---|---|
-| `verify.yml` | push 到 `dev`/`main`，任意 base 的 PR |
-| `e2e.yml` | PR 到 `main` 自动，或手动 |
-| `release-candidate.yml` | 手动输入 `version` 与可选 `sha` |
-| `release.yml` | push tag `v*` |
-| `release-smoke.yml` | `release-candidate` 成功后自动，或手动输入 `sha`（可选 `run_id`） |
+| `install.yaml` | 单文件安装清单，六个镜像都用 digest 引用 |
+| `traincache-<tag>-images.tar` | 六个镜像的 `docker save` 归档 |
+| `traincache-linux-amd64` | gRPC 客户端 |
+| `trainpublish-linux-amd64` | 快照发布器 |
+| `SHA256SUMS` | 前四项的校验和 |
 
-### 触发矩阵
+- 全部镜像 `docker save` 进同一个 tar，共享基础层只存一份；tar 保留 GHCR 全名，导入后与清单引用逐字相同，不需要 retag。只发 linux/amd64。
+- `install.yaml` 与两个 CLI 由候选构建产出，不入库；tag job 直接复用候选文件，不重建镜像。
+- 发布包不含 `controller/deploy/observability/`，也不含 minio、busybox、kindest/node 与对象存储。
+- 候选 artifact 名 `release-candidate-<7 位短 sha>`，保留 14 天，内容是 `install.yaml`、两个 CLI、`candidate.json`（候选元数据：`sha`、`short_sha`、`version`、六个组件 digest、`created_at`）与 `SHA256SUMS`。artifact 不含 Helm chart。
 
-| 触发 | 内容 | 是否阻塞 |
-|---|---|---|
-| push `dev` / 任意 PR | 各模块 build + vet + test `-race`，gofmt，禁用符号检查，`kubectl kustomize` 可渲染，`make verify-chart` | 必须过 |
-| PR `dev` 到 `main` | 上一行的内容加版本一致性检查（清单不写手填版本、Dockerfile 不写死 tag、CHANGELOG 与 tag 一致）加文档引用完整性 | 必须过 |
-| PR `dev` 到 `main` | kind e2e | 必须过，合并门禁 |
-| 手动 `release-candidate` | 全部镜像推 `:sha-<7 位短 sha>`，渲染 `install.yaml`，编译 CLI，上传候选 artifact | 发版前置 |
-| 候选构建成功 | release-smoke：候选文件齐全且哈希对得上、六个 digest 可解析、临时 kind 装机链路通 | 由 `release.yml` 断言 |
-| push tag `v*` | 断言候选 version 与 tag 一致，断言同 sha 有成功 smoke，候选 digest 晋升 `:vX.Y.Z`，打单 tar，建 Release 并转正 | 发布本身 |
+### CLI
 
-### 要求
-
-- `main` 只收 PR，`verify` 与 `kind e2e` 设 required；`dev` 允许直推。
-- CI 不跑 bench：bench 依赖本机数据层和 32G 内存，属于实验装置。
-- 候选或 smoke 失败先判性质：没改代码就重跑同一 sha 的候选与 smoke，`version` 不变；要改代码就回 PR 重新走，用新提交重建候选，`version` 仍不变。
-- 版本号在 Release 转正那一刻才算用掉；候选、晋升与上传阶段的失败都不消耗版本号，重跑 tag job 仍用同一个版本号。
-- 候选 artifact 保留 14 天，tag 要在候选构建后 14 天内打；超期就按同一 sha 重跑候选，版本号不变。
-- 版本号与 tag 逐字一致靠构建期注入：候选构建用 `--build-arg VERSION=<version>` 把版本写入镜像与二进制，tag job 断言 `candidate.json` 的 version 与 tag 相等，不等就失败并提示重建候选。
-
-### 实现
-
-- `make verify-<module>` 依次跑 build、vet、`go test -race`、gofmt；controller 的 job 另查禁用符号（`GetPreheatProgress`、`ScorePolicy.Window`、`consumeOrderRef`）。
-- `make verify-metadata` 跑 `hack/verify-release-metadata.sh`（版本、镜像名、CHANGELOG 与 tag）、`hack/verify-doc-refs.sh`（文档相对链接）与 `hack/verify-config-placement.sh`（配置落位：清单零字面量 env、ConfigMap 与引用对齐）。
-- `make verify-chart` 跑 `hack/verify-chart.sh`：helm lint、默认 values 下与 `kubectl kustomize controller/deploy` 逐字段比较、digest 覆盖与 caBundle 注入断言；`verify.yml` 的 render job 装 helm 后执行。
-- `release-candidate.yml` 推六个 `:sha-<7 位短 sha>` 镜像，产出 `install.yaml`、两个 CLI、`candidate.json` 与 `SHA256SUMS`，作为 artifact `release-candidate-<短 sha>` 保留 14 天。`candidate.json` 记 `sha`、`short_sha`、`version`、`images` 下每个组件的 digest（值带 `sha256:` 前缀）与 `created_at`。
-- `release.yml` 只在 tag 上跑。它按 commit 找成功的候选 run，校验候选 version 与 tag 逐字相等、候选 sha 与 tag 指向的提交相同，再断言同一 sha 有成功的 release-smoke 运行；缺任一条就停在这一步，不晋升、不建 Release。
-- 判定通过后用 `docker buildx imagetools create` 把候选 digest 晋升成 `:vX.Y.Z`，再回查 `:vX.Y.Z` 指向的清单中含候选 digest。晋升会把单平台的 image manifest 包进一层 manifest list，tag 摘要与候选摘要不相等，两者指向同一个镜像内容。
-- 随后 `docker pull` 全部镜像、`docker save` 成单 tar，连同候选的 `install.yaml`、两个 CLI 与 `SHA256SUMS` 以 draft 建 Release；`gh release create` 成功后，同 job 的最后一步跑 `gh release edit <tag> --draft=false` 转正。
-- 转正放在建 Release 之后一步，是为了让上传中断停在 draft：五个发布物齐了才对外可见。留下的 draft 要先 `gh release delete <tag>` 再重跑 tag job，否则 `gh release create` 会因同名 Release 已存在而失败。
-- `release-smoke.yml` 由 `workflow_run` 在 `release-candidate` 成功后触发，也可以手动输入 sha；该文件要先合入 `main`，`workflow_run` 才会注册。
-- 它先跑 `hack/verify-release-assets.sh <候选目录>`，判据三条：`install.yaml` 恰好六个 `@sha256:` 引用（五个 Deployment 镜像加 `traincache-checkpoint-image` 里的 checkpointd）、`SHA256SUMS` 覆盖目录内每个文件且哈希对得上、六个 digest 在 GHCR 可解析（`docker manifest inspect`，只看 manifest，不下载层）。
-- 层数据由紧随其后的装机段实际拉取：kind 节点按清单里的 digest 从 GHCR 匿名拉取，package 不是 Public 时这一步拉取失败。装机段检查五个有 Deployment 的组件 Ready、CRD Established、Pod 用的是 GHCR 镜像。业务闭环由 e2e 覆盖。
-- e2e 与 smoke 的节点镜像由 `NODE_IMAGE` 指定，默认 `docker.io/kindest/node:v1.37.0`；产物分别写到 `TRAINCACHE_DATA_ROOT/controller/e2e/results/` 与 `TRAINCACHE_DATA_ROOT/hack/release-smoke/`。
-
-## 用户自备
-
-发布包只有控制面、Agent 与 CRD。webhook 的 TLS Secret `traincache-webhook-tls` 与 caBundle 不在清单里，安装方自备；`release-smoke` 用自签证书演示这一步。用 Helm chart 时这两个值分别由 `webhook.existingSecret` 与 `webhook.caBundle` 提供，安装时一次写入两条准入规则。
-
-### 对象存储
-
-后端是 minio-go v7，支持 S3 API 的存储都能接，例如 COS、OSS、S3、MinIO。
-
-| 操作 | 用途 |
-|---|---|
-| `GetObject` | Agent 按块拉对象，并行开关打开时每个块发 4 条带 Range 头的 GetObject |
-| `StatObject`（HEAD） | 读前确认对象存在 |
-| `ListObjects`（递归） | 枚举快照与索引对象 |
-| `PutObject` + `If-None-Match: *` / `If-Match` | 发布索引，冲突必须回 412 |
-| SigV4 + 静态 accessKey/secretKey | 鉴权 |
-
-键布局：索引在 `dataset/<dataset>/snapshots/<id>/`，含 `manifest.json` 与 `shard-<fp8>.idx`；数据块在 `<dataset>/blocks/<path>#<chunk>`；桶根 `_traincache/format.json` 记录块大小。单桶，一个桶只有一个块大小；改块大小要清空桶重新发布，或者换一个桶。
-
-端点和凭据分两处，必须指向同一个桶：
-
-- 控制面：`DataSet.spec.endpoint`（不带 scheme）、`spec.bucket`、`spec.secretRef`。Secret 字段 `accessKey`、`secretKey`，与 DataSet 同 namespace。
-- Agent：`TRAINCACHE_OBJSTORE_ENDPOINT`、`TRAINCACHE_OBJSTORE_ACCESS_KEY`、`TRAINCACHE_OBJSTORE_SECRET_KEY`、`TRAINCACHE_OBJSTORE_BUCKET`、`TRAINCACHE_OBJSTORE_SECURE`。
-
-控制面读凭证按 DataSet 所在 namespace 逐个授权，集群默认只授了 `traincache` 一个 namespace（`controller/deploy/manager/rbac.yaml`）。DataSet 放到别的 namespace，安装方要在该 namespace 补一份 Role + RoleBinding，给 controller-manager 的 ServiceAccount `secrets: get`；写法在 `controller/e2e/manifests/tenant.yaml`。漏授时 DataSet 停在 `Ready=False`，condition 报 `StorageUnreachable: ... secrets "traincache-objstore" is forbidden`。不给集群级 Secret 读权限。
-
-条件写支持用 `trainpublish --probe-conditional-write` 探测。
-
-### 训练负载
-
-- 训练镜像由用户自备，仓库不构建、不发布。e2e 用 busybox 加 `sleep` 作为占位负载。
-- OrderSource sidecar `agent/ordersrc/ordersrc.py` 只 import `argparse`、`json`、`os`、`struct`、`sys`，用到 f-string，python3.6 以上即可。
-- 消费顺序由 sidecar 按 Job 配置算出；读 miss 与阶段切换事件由训练代码的钩子上报。不插桩时 Agent 退到 inotify 兜底。
-- `WarmupTask.spec.preheatFanout` 不填时默认 2（`preheatFanoutMin` 默认 1）。单节点候选时实际只分配 1 个预热节点，不触发 `MinUnmet`；介意预热流量（多节点上预热 IO 与缓存占用最多翻倍）可显式写 `preheatFanout: 1`。
-
-### 运行时参数
-
-运行时参数在两个 ConfigMap：`traincache` namespace 的 `traincache-config`（`controller/deploy/agent/configmap.yaml`，现 21 个配置项）与 kube-system 的 `traincache-scheduler-config`（`controller/deploy/scheduler/kube-scheduler-config.yaml`，scheduler 的 2 个配置项，同一对象还挂 `scheduler.yaml`）。scheduler 单独一份，是因为 `configMapKeyRef` 只在本 Pod 的 namespace 找对象，kube-system 里的 scheduler 引用不到 `traincache-config`。数据集与训练任务两层的参数落在 DataSet 与 WarmupTask 两个 CRD 上，不进 ConfigMap。
-
-改值只需编辑 ConfigMap 并重启对应工作负载。`cacheCapacityBytes` 同时被 Agent 与 Controller 读取，改它要重启两者；`objstoreEndpoint`、`objstoreBucket`、`objstoreSecure`、`objstoreCompression` 同时被 Agent 与网关读取，改这四个键要重启两者；`fetchRangeParallel` 只被 Agent 读取，`gateNetworkBandwidthBytes` 只被 Controller 读取。其余键各有一个读取方：`gatewayBucketConcurrency`、`gatewayBlockBufferBytes`、`gatewayCache`、`gatewayCacheDatasetBytes`、`gatewayCacheTotalBytes` 只被网关读取，改这五个键重启网关 Deployment；scheduler 的两个键只被 scheduler 读取，改完重启 scheduler Deployment。
-
-`cacheCapacityBytes` 是本地缓存字节上限，`0` 关闭字节维度，淘汰只看磁盘水位，设正整数时淘汰循环额外按字节阈值触发，1GiB 写 `1073741824`。
-
-五份工作负载清单里没有任何 `value:` 字面量 env。落位规则是：凭证走 Secret，节点名走 Downward API，等于代码默认的参数不写清单，其余参数写进工作负载自己 namespace 里的 ConfigMap 并用 `configMapKeyRef` 引用。
-
-| key | 默认值 | 归属 | 说明 |
-|---|---|---|---|
-| `cacheCapacityBytes` | `"0"` | Agent、Controller | 本地缓存字节上限，Controller 只用它算 `K_cache`。 |
-| `prefetchLookahead` | `"16"` | Agent | 游标之后持续预取的邻域块数。 |
-| `evictPolicy` | `"heat"` | Agent | 淘汰顺序，取 `heat`/`lru`/`lfu`，非法值使 Agent 拒绝启动。 |
-| `datasetMetricsWhitelist` | 空（`""`） | Agent | 逗号分隔的 DataSet 名，为空时所有 DataSet 的指标 `dataset` 标签合并成 `other`。 |
-| `startupWindowBytes` | `"536870912"`（512MiB） | Controller | 自动算 K 的启动窗口，必须 `>0`，算式是 `K_window = ceil(startupWindowBytes / chunkSize)`，1GiB 写 `1073741824`。 |
-| `maxFillFraction` | `"0.125"`（八分之一） | Controller | 全部 Pod 的预热总量占缓存容量的比例，取值 `(0,0.25]`，算式是 `K_cache = floor(cacheCapacityBytes × maxFillFraction / (podCount × chunkSize))`，`cacheCapacityBytes=0` 时不参与计算。 |
-| `objstoreEndpoint` | `"minio.minio.svc.cluster.local:9000"` | Agent、网关 | 源站端点，不带 scheme，接 COS/OSS/S3 时改这一处。 |
-| `objstoreBucket` | `"traincache"` | Agent、网关 | 单桶名，必须等于 `DataSet.spec.bucket`，`SubmitPreheat` 不带桶名，不一致时每个块读取都失败。 |
-| `objstoreSecure` | `"false"` | Agent、网关 | `true`/`1`/`yes` 时用 HTTPS 连源站。 |
-| `objstoreCompression` | `"false"` | Agent、网关 | 传输压缩开关，`true`/`1`/`yes` 时向源站声明 gzip，其余取值关。 |
-| `fetchRangeParallel` | `"true"` | Agent | Range 并行下载开关，默认打开，打开时每个块拆成 4 条 Range GET 并行下载，关闭时每个块走一条整对象 GET，块大小不参与判定。 |
-| `gatewayEndpoint` | 空（`""`） | Agent | 合并回源网关地址，不带 scheme，空表示全部直连，非空时只有块 GET 走网关。 |
-| `gatewaySecure` | `"false"` | Agent | Agent 到网关是否 TLS，与 `objstoreSecure` 无关。 |
-| `gatewayBucketConcurrency` | `"64"` | 网关 | 到源站的并发下载上限，正整数，非法值使网关拒绝启动。 |
-| `gatewayBlockBufferBytes` | `"10485760"`（10MiB） | 网关 | 每个在途块环形缓冲的字节数，正整数，非法值使网关拒绝启动。 |
-| `gatewayCache` | `"true"` | 网关 | 磁盘缓存开关，默认打开，`1`/`true`/`yes` 开，其余取值关，关掉后网关只做在途合并不落盘。 |
-| `gatewayCacheDatasetBytes` | `"34359738368"`（32GiB） | 网关 | 单个 dataset 在网关盘上的驻写上限，正整数，非法值使网关拒绝启动。 |
-| `gatewayCacheTotalBytes` | `"68719476736"`（64GiB） | 网关 | 全局驻写上限，正整数且不小于 `gatewayCacheDatasetBytes`，否则网关拒绝启动。 |
-| `controllerPollInterval` | `"1s"` | Controller | 轮询 Agent 进度的间隔，代码默认 2s。 |
-| `controllerScoreTTL` | `"10m"` | Controller | 节点分数有效期，代码默认 5m。 |
-| `gateNetworkBandwidthBytes` | `"0"` | Controller | 网络带宽上限，单位 bytes/sec，`0` 关闭门控的带宽判断，非零时门控拿 0.8 倍与 Agent 上报吞吐比较。 |
-| `schedulerScoreTTL` | `"10m"` | Scheduler，写在 `traincache-scheduler-config` | 分数过期判定，必须与 `controllerScoreTTL` 同值。 |
-| `schedulerLogLevel` | `"debug"` | Scheduler，写在 `traincache-scheduler-config` | 每个 (pod,node) 决策打一行 `scheduler score`，manager 与 webhook 用代码默认 `info`。 |
-
-`k` 的确定：`k` 为 0 或省略时 Controller 自动计算并写回 `spec`，发 Normal 事件 `KDefaulted`；自动值 `K_i = clamp(min(W_i, K_window, K_cache), 1, W_i)`，`W_i` 是该 Pod 实际分到的块数。显式 `k` 的有效范围是 1..`W_i`；`k > W_i` 置 `Condition InvalidSpec=False` 并拒绝，不钳制、不截断。实际预热块数 = `min(max(K_i, score.cutoff), W_i)`。全部 Pod 的实际请求块数合计超过 `cacheCapacityBytes × maxFillFraction` 时发 Warning 事件 `KExceedsFillLimit`，任务继续执行。
-
-指标口径：`dataset` 标签只对白名单内的 DataSet 取原名，其余一律合并成 `other`，目的是限制该标签的基数。白名单为空时所有带 `dataset` 标签的指标都合并到 `other`，按 dataset 拆分的看板看不出数据集差异，排查单数据集时再把名字加回白名单。
-
-ConfigMap 的配置项用 camelCase。Agent 的 12 项由 DaemonSet 用 `configMapKeyRef` 注入，环境变量名不变：`TRAINCACHE_CACHE_CAPACITY_BYTES`、`TRAINCACHE_PREFETCH_LOOKAHEAD`、`TRAINCACHE_EVICT_POLICY`、`TRAINCACHE_EVICT_INTERVAL`、`TRAINCACHE_DATASET_WHITELIST`、`TRAINCACHE_OBJSTORE_ENDPOINT`、`TRAINCACHE_OBJSTORE_BUCKET`、`TRAINCACHE_OBJSTORE_SECURE`、`TRAINCACHE_OBJSTORE_COMPRESSION`、`TRAINCACHE_FETCH_RANGE_PARALLEL`、`TRAINCACHE_GATEWAY_ENDPOINT`、`TRAINCACHE_GATEWAY_SECURE`。Controller 的 6 项由 `controller/deploy/manager/deployment.yaml` 注入：`CONTROLLER_POLL_INTERVAL`、`CONTROLLER_SCORE_TTL`、`TRAINCACHE_CACHE_CAPACITY_BYTES`、`TRAINCACHE_STARTUP_WINDOW_BYTES`、`TRAINCACHE_MAX_FILL_FRACTION`、`TRAINCACHE_GATE_NETWORK_BANDWIDTH`。scheduler 的 2 项由 `controller/deploy/scheduler/deployment.yaml` 注入：`SCHEDULER_SCORE_TTL`、`CONTROLLER_LOG_LEVEL`。网关的 9 项由 `controller/deploy/gateway/deployment.yaml` 注入：`TRAINCACHE_OBJSTORE_ENDPOINT`、`TRAINCACHE_OBJSTORE_BUCKET`、`TRAINCACHE_OBJSTORE_SECURE`、`TRAINCACHE_OBJSTORE_COMPRESSION`、`TRAINCACHE_GATEWAY_BUCKET_CONCURRENCY`、`TRAINCACHE_GATEWAY_BLOCK_BUFFER_BYTES`、`TRAINCACHE_GATEWAY_CACHE`、`TRAINCACHE_GATEWAY_CACHE_DATASET_BYTES`、`TRAINCACHE_GATEWAY_CACHE_TOTAL_BYTES`；AK/SK 另走 Secret `traincache-objstore`。webhook 另有一条 `CHECKPOINT_IMAGE`，值取自 `traincache-checkpoint-image` ConfigMap，是注入训练 Pod 的镜像引用。ConfigMap 或任一被引用的配置项缺失时读取方 Pod 停在 `CreateContainerConfigError`，不静默回退到内置默认值。
-
-## CLI 下发
-
-发布两个二进制：gRPC 客户端 `traincache`（`agent/cmd/traincache`）与快照发布器 `trainpublish`（`core/cmd/trainpublish`）。候选构建时由 `release-candidate.yml` 编译 `traincache-linux-amd64`、`trainpublish-linux-amd64`（linux/amd64、CGO 关闭、静态链接），这两个文件随候选 artifact 进入 Release 资产，与 `install.yaml`、镜像 tar、`SHA256SUMS` 一起挂在 Release 上。
-
-安装：
+- 两个二进制：gRPC 客户端 `traincache`（`agent/cmd/traincache`）与快照发布器 `trainpublish`（`core/cmd/trainpublish`）。候选构建按 linux/amd64、`CGO_ENABLED=0`、`-trimpath -ldflags "-s -w"` 编译。
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS
@@ -219,18 +86,63 @@ traincache help
 trainpublish -h
 ```
 
-`traincache` 也可从 Agent 镜像取；`trainpublish` 不在镜像里，只能下载发布物或自行编译：
+- `traincache` 也可从 Agent 镜像的 `/usr/local/bin/traincache` 取出，用 `docker create`、`docker cp`、`docker rm` 三步；`trainpublish` 不在镜像里，只能下载发布物或自行编译。
+- 集群内访问控制面用 Service `traincache-controller-manager.traincache.svc:9412`，也可用 `--controller` 或环境变量 `TRAINCACHE_CONTROLLER_ENDPOINT` 指向别处。
+- Agent 只监听 Pod IP，集群外访问先做 `kubectl -n traincache port-forward pod/<agentd-pod> 9410:9410`。
 
-```bash
-docker create --name tc ghcr.io/thewor1d877/traincache/traincache-agentd@sha256:<digest>
-docker cp tc:/usr/local/bin/traincache ./traincache
-docker rm tc
-```
+## CI
 
-CLI 的地址解析顺序：显式 `--endpoint` 优先；否则本机 `NODE_NAME` 等于 `--node` 时连 `127.0.0.1:9410`；否则向控制面查该节点的 Agent 候选地址并按顺序试连。集群内访问控制面用 Service `traincache-controller-manager.traincache.svc:9412`，也可以用 `--controller` 或环境变量 `TRAINCACHE_CONTROLLER_ENDPOINT` 指向别处；控制面地址不可达时退出 1。
+`verify.yml`、`e2e.yml`、`release-candidate.yml`、`release.yml`、`release-smoke.yml` 都在 `.github/workflows/`；`verify.yml` 与 `e2e.yml` 也可手动触发。
 
-Agent 只监听 Pod IP，集群外访问要先做端口转发：
+| 事件 | 分支或 tag | 跑什么 |
+|---|---|---|
+| push | `dev`、`main` | `verify.yml`：controller、core、agent、gateway、checkpoint 五个模块的 build、vet、`go test -race`、gofmt；MinIO 上的条件写集成测试；`kubectl kustomize controller/deploy` 渲染；`make verify-chart` |
+| pull_request | 任意目标分支；目标分支为 `main` 时多一个 job | `verify.yml`：五个模块的 build、vet、`go test -race`、gofmt，加 MinIO 条件写集成测试、`kubectl kustomize` 渲染与 `make verify-chart`；目标分支 `main` 时另跑 `make verify-metadata`（版本一致性、文档相对链接、配置落位） |
+| pull_request | 目标分支 `main` | `e2e.yml`：kind 集群跑 `make e2e` 作为合并门禁，另有 checkpoint 保存恢复与 gateway 合流两个独立 kind 演练 |
+| workflow_dispatch | `main` | `release-candidate.yml`：输入 `version`（必填，`vX.Y.Z`）与可选 `sha`，构建六个镜像并推 `:sha-<7 位短 sha>` |
+| workflow_run 或 workflow_dispatch | 候选提交 | `release-smoke.yml`：候选构建成功后自动跑，也可手动给 `sha`（40 位）与可选 `run_id`；校验候选文件齐全与哈希、六个 digest 可解析、临时 kind 集群装机 |
+| push | tag `v*` | `release.yml`：断言候选与 tag 一致，把候选 digest 晋升成 `:vX.Y.Z`，打镜像 tar，建 Release 并转正 |
 
-```bash
-kubectl -n traincache port-forward pod/<agentd-pod> 9410:9410
-```
+### 要求
+
+- `main` 只收 PR，`verify` 与 kind `e2e` 的检查设为 required；`dev` 允许直推。CI 不跑 bench。
+- 权限：`release-candidate` 与 `release` 需要 `packages: write`；`release` 另需 `contents: write`（建 Release、传附件、转正）与 `actions: read`（查候选 run、下载 artifact）；`release-smoke` 需要 `contents: read` 与 `actions: read`。
+- tag job 的三条断言缺一即停，不晋升、不建 Release：候选 `candidate.json` 的 `version` 与 tag 逐字相等；候选 `sha` 与 tag 指向的提交相同；同一 sha 有成功的 `release-smoke` 运行。
+- 候选 artifact 保留 14 天，tag 要在候选构建后 14 天内打。超期或未改代码的重跑都按同一 sha 重建候选，`version` 不变；要改代码就回 PR，用新提交重建候选，`version` 仍不变。
+- 遗留的 draft Release 要先 `gh release delete <tag>` 再重跑 tag job，否则 `gh release create` 因同名 Release 已存在而失败。
+- `release-smoke.yml` 要先合入 `main`，`workflow_run` 才会注册。
+
+## 前提条件
+
+- 用 chart 安装需要 Kubernetes 1.28 及以上与 Helm 3。
+- webhook 的服务端证书 Secret `traincache-webhook-tls`（`traincache` namespace，键 `tls.crt` 与 `tls.key`）与签发 CA 的 base64 内容不在清单里，安装方自备；两条准入规则的 caBundle 装机时写入。用 chart 时分别取 `webhook.existingSecret` 与 `webhook.caBundle`。
+
+### 对象存储
+
+- 后端是 minio-go v7，S3 API 兼容的存储都能接：COS、OSS、S3、MinIO。
+
+| 操作 | 用途 |
+|---|---|
+| `GetObject` | Agent 按块拉对象，并行开关打开时每个块发 4 条带 Range 头的 GetObject |
+| `StatObject`（HEAD） | 读前确认对象存在 |
+| `ListObjects`（递归） | 枚举快照与索引对象 |
+| `PutObject` 带 `If-None-Match: *` 或 `If-Match` | 发布索引，冲突必须回 412 |
+| SigV4 加静态 accessKey 与 secretKey | 鉴权 |
+
+- 键布局：索引在 `dataset/<dataset>/snapshots/<id>/`，含 `manifest.json` 与 `shard-<fp8>.idx`；数据块在 `<dataset>/blocks/<path>#<chunk>`；桶根 `_traincache/format.json` 记录块大小。单桶，一个桶只有一个块大小；改块大小要清空桶重新发布，或者换一个桶。条件写可用性用 `trainpublish --probe-conditional-write` 探测。
+- 端点与凭据分两处，必须指向同一个桶。控制面：DataSet 的 `spec.endpoint`（不带 scheme）、`spec.bucket`、`spec.secretRef`，Secret 键 `accessKey` 与 `secretKey`，与 DataSet 同 namespace。Agent：`TRAINCACHE_OBJSTORE_ENDPOINT`、`TRAINCACHE_OBJSTORE_BUCKET`、`TRAINCACHE_OBJSTORE_SECURE`、`TRAINCACHE_OBJSTORE_ACCESS_KEY`、`TRAINCACHE_OBJSTORE_SECRET_KEY`。
+- ConfigMap 的 `objstoreBucket` 必须等于 `DataSet.spec.bucket`，不一致时每个块读取都失败。
+- 控制面读凭证按 namespace 授权：`controller/deploy/manager/rbac.yaml` 只授 `traincache` 一个 namespace 的 `secrets: get`，不授集群级读权限。DataSet 放到别的 namespace，要在该 namespace 补一份 Role 加 RoleBinding，给 ServiceAccount `traincache-controller-manager` 的 `secrets: get`，写法在 `controller/e2e/manifests/tenant.yaml`。漏授时 DataSet 停在 `Ready=False`，condition 报 `StorageUnreachable`。
+
+### 训练负载
+
+- 训练镜像自备，仓库不构建、不发布。e2e 用 busybox 加 `sleep` 作为占位负载。
+- OrderSource sidecar `agent/ordersrc/ordersrc.py` 跑在训练 Pod 里，只 import 标准库，需要 python3.6 及以上；读 miss 与阶段切换事件由训练代码的钩子上报，不插桩时 Agent 退到 inotify 兜底。
+- `WarmupTask.spec.preheatFanout` 不填时默认 2，`preheatFanoutMin` 默认 1。多节点预热会让预热 IO 与缓存占用最多翻倍，要单节点预热就显式写 `preheatFanout: 1`；单节点候选时实际只分配 1 个预热节点，不触发 `MinUnmet`。
+
+### 运行时参数
+
+- 参数落在两个 ConfigMap：`traincache` namespace 的 `traincache-config`（`controller/deploy/agent/configmap.yaml`，22 项）与 `kube-system` 的 `traincache-scheduler-config`（`controller/deploy/scheduler/kube-scheduler-config.yaml`，2 项，同一对象还挂 `scheduler.yaml`）。数据集层与训练任务层的参数落在 DataSet 与 WarmupTask 两个 CRD 上，不进 ConfigMap。键、默认值、读取方与改完重启哪个工作负载写在 `docs/PARAMETER-CONFIGURATION.md`。
+- 五份工作负载清单没有 `value:` 字面量 env：凭证走 Secret，节点名走 Downward API，等于代码默认的参数不写，其余写进工作负载自己 namespace 的 ConfigMap 并用 `configMapKeyRef` 引用。
+- ConfigMap 或被引用的配置项缺失时，读取方 Pod 停在 `CreateContainerConfigError`，不回退到内置默认值。
+- 改值只需编辑 ConfigMap 并重启对应工作负载。`cacheCapacityBytes` 被 Agent 与 Controller 读取，改完重启两者；`objstoreEndpoint`、`objstoreBucket`、`objstoreSecure`、`objstoreCompression` 被 Agent 与网关读取，改完重启两者。

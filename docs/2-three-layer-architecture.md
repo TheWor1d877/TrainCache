@@ -1,61 +1,43 @@
 ## 层1 k8s control plane
 
-#### 资源预热
+DataSet 声明数据子集与消费顺序提示，WarmupTask 记录每个 Pod 的预热节点和窗口。Controller 调谐两种 CRD，通过 gRPC 向节点 Agent 下发块引用，读取 Agent 回报的就绪进度。
 
-定义 DataSet 与 WarmupTask 两种 CRD，一个 Controller（reconcile）对比资源与期望状态，调谐这些 CRD。
+### 筛选与预热
 
-manifest 引用数据子集与消费顺序 hint，声明需要预热哪些块以及顺序。Controller 向节点上的 Agent 下达预热命令，Agent 完成块预热后通过 `Dataset.status` 反馈给 Controller。
+Controller 根据节点资源、健康、数据可达性和 Job 亲和性筛出候选节点。预热按 Job 消费顺序发送块引用，以启动窗口为高优先级，其余块进入低优先级队列。Agent 校验并持久化块后，就绪计数才增加。
 
-#### 筛选、门控与打分
+启动窗口由 `startupWindowBytes` 推导块数，默认 536870912 字节；`maxFillFraction` 默认 0.125，限制全部 Pod 窗口占缓存容量的比例。候选节点的选择与预热随 Job 提交开始，训练中的消费顺序由后续订单更新。
 
-筛选（粗粒度看数据）：从集群所有节点中排除没资格参与本次调度的节点，查看资源条件、数据可达性、节点健康状态、Job 亲和性，输出候选节点集合的前 N 个进入宽预热。
+### 门控与评分
 
-宽预热：Controller 按 Job 消费顺序向候选节点预热数据块。顺序严格按训练消费顺序（块 0, 1, 2, ...），粒度是块级别，Job 提交时开始，持续到门控放行（训练中继续）。
+webhook 给带 `traincache.io/warmup=enabled` 标签的 Pod 添加 SchedulingGate，名称默认 `traincache.io/warmup`。Gate 存在时 Pod 保持 Pending。
 
-门控（中粒度看数据）：决定现在能不能放行 Pod 调度。Pod 上挂着 SchedulingGate，gate 在则 K8s 调度器不调度它，Pod 保持 Pending。判据是启动窗口就绪度：窗口内块就绪个数。启动窗口取前 W 个块，覆盖从训练开始到 GPU 打满的那段，这个数据按可选提供 + 默认推导 + 兜底三层设计。放行条件三选一，任意满足即移除 Gate：
+`controller/internal/gate/gate.go` 按固定顺序判定：先检查绝对超时 `TMax`，再检查每个 Pod 是否至少有一个候选节点达到启动窗口整数阈值，最后检查边际收益。超时返回 `Degraded` 与 `tmax_exceeded`；全部达标返回 `Released` 与 `all_pods_ready`；首批达标后，剩余 Pod 的缺口大且就绪斜率低于阈值时返回 `Released` 与 `marginal_gain_insufficient`；其余保持 `Hold`。
 
-（1）存在至少 M 个候选节点，其 S_startup ≥ 门控阈值
-（2）边际收益 < 成本（下一个候选预估分差 < Δ_score）
-（3）超时 t_max
+Scheduler 读取 Controller 写入的节点分数，用全局位置衰减就绪度选择节点。分数覆盖启动窗口与后续消费位置，窗口外按距离衰减并设置截断。预热超时或评分缺失时按调度降级路径处理。
 
-M 是在启动延迟与选择质量之间的权衡。
+### 训练阶段
 
-打分（细粒度看数据）：放行后选哪个节点，用全局位置衰减就绪度，覆盖启动加全程，选对整体数据流加速最好的节点。窗口内权重为 1，窗口外按距离指数衰减，权重低于阈值就不再计算（防止数据用到时缓存已淘汰，同时省计算），选 S(node) 最高的节点。
-
-#### 训练中的三阶段
-
-| 阶段           | 时机                              | 触发方                         | 优先级                              | 失败兜底                                    |
-|:---------------|:----------------------------------|:-------------------------------|:------------------------------------|:--------------------------------------------|
-| 调度-启动预取  | Job 提交到 Pod 落节点             | Controller 通过 SchedulingGate | 高（阻塞门控）                      | 超时降级，去 gate 正常调度                  |
-| 训练中持续预取 | Pod 调度完成到训练结束            | Agent 自治                     | 低（可被启动预取打断）              | 预取跟不上就退化成回源读，不影响正确性      |
-| 阶段切换重预取 | epoch / shuffle / curriculum 切换 | DataLoader 钩子上报事件        | 中（高于持续预取，低于新 Job 启动） | 切换瞬间允许 stall 短暂回升，重新预取后回落 |
+启动预取使用 SchedulingGate 阻塞调度，超时移除 Gate。训练中 Agent 持续预取，缓存压力超过窗口容量一半时该订单降级为按需回源。阶段切换由 DataLoader 钩子的新订单或 stage_switch 事件触发，Agent 替换消费顺序并重新计算预取前沿。
 
 ## 层2 节点层
 
-#### 缓存Agent DaemonSet
+Agent 以 DaemonSet 每节点运行一个实例，持有本地 CAS、下载器、索引 Catalog、预取器、订单发现与指标。Controller 的预热指令进入 P0 队列，训练订单进入持续预取队列；相同块合并在途请求，本地命中时不再访问源站。
 
-Agent 以 DaemonSet 部署，每个节点一个，职责是接收 Controller 的预热指令、去源站下载数据、落到本地盘、回报进度。三类工作：启动时按阶段首批预取；训练中持续预取（按消费顺序、低优先级、可取消）；阶段切换重预取（按新顺序，降级旧阶段的在途请求）。
+Agent 将块写入 `/var/cache/traincache`，训练 Pod 以只读 hostPath 挂载同一目录。训练进程直接读本地盘与 page cache，Agent 不参与训练读 I/O；实际消费信号由 DataLoader 钩子旁路采集。
 
-抓取指令三条约束：有界并发（按字节与信号量限制在途字节数）；多个相同指令合并；查本地缓存，命中就不触及数据源。
+默认 `TRAINCACHE_PREFETCH_LOOKAHEAD=16`。订单包含的 `PrefetchChunks` 决定首批优先级窗口，缺省使用 lookahead。阶段切换事件不带 dataset 时，Agent 以最近成功安装的订单补齐归属。
 
-#### 训练Pod
-
-训练 Pod 通过 hostPath 只读挂载 Agent 下载数据的目录 `/var/cache/traincache/`，直接读本地盘与 page cache，不经过 Agent，读路径零额外延迟（preheat 模型，见下文数据面约定）。
-
-DataLoader 钩子（已插桩）上报实际打开的块、当前 epoch、shuffle seed。新的 epoch / shuffle / curriculum 切换事件通过 Unix Socket 通知 Agent。
-
-#### 消费顺序的来源
-
-训练 Pod 里跑一个轻量的消费顺序生成器 sidecar（或 DataLoader 内的钩子），按 Job 配置（dataset、epochs、shuffle_seed、batch_size、prefetch_factor）算出当前阶段按消费顺序排列的块列表，通过共享内存或 Unix socket 传给同节点的 Agent。
-
-Agent 拿到顺序后，把阶段首批（默认前 K 块，K = batch_size × prefetch_factor）作为高优先级队列送进抓取管线，剩余块进低优先级持续预取队列。
+下载器默认把每块拆成四条 Range GET。`core/objectstore/store.go` 的 `RangeStore.GetRange` 使用闭区间 `[start,end]`，`agent/svc/assemble.go:170-173` 默认启用该路径；后端只实现整对象 Get 时退回整对象读取。
 
 ## 层3 数据源
 
-数据源使用 S3 对象存储。kind 集群开发演练时部署 MinIO 或其他 S3 兼容存储做测试，真实环境直接连腾讯云 COS / 阿里云 OSS / AWS S3，接入配置见部署指南的对象存储的环境变量一节。
+数据源为 S3 兼容对象存储，本地演练使用 MinIO，集群外可接 COS、OSS 或 S3。索引对象与数据块放在同一桶，CURRENT 通过源站条件写提交。
 
-合并回源网关常驻集群内，Agent 的块回源一律经它转发，网关契约见 9.1。自搭 MinIO 也挂在网关后面，网关与 MinIO 允许同节点，须是两个独立 Pod。
+合并回源网关默认关闭。`agent/svc/assemble.go:109-120` 仅在 `TRAINCACHE_GATEWAY_ENDPOINT` 非空时构造网关后端。`agent/svc/backend.go:49-128` 将 `GetObject` 与 `GetRange` 路由到网关，其余方法直连源站。
+
+网关不可用、传输失败或超时时，Agent 进入退避并周期性探测恢复。未向调用方写出字节的请求可同次直连源站，已写出字节则返回错误。写请求不经过网关，CURRENT 的 `PutIfMatch` 直接提交源站。
 
 ## 数据面约定
 
-preheat 模型：Agent 把数据块落到 `/var/cache/traincache/<ds>/blocks/`，训练 Pod 通过 hostPath PV 只读挂载这个目录，读数据直接走内核 page cache，Agent 不参与读 I/O 路径，读路径没有额外延迟。代价是读侧信号只能靠旁路（DataLoader 钩子）采集。
+训练读路径使用 `/var/cache/traincache` 下的本地块和内核 page cache。Agent 只承担回源、校验、持久化与预取，消费进程不经过 Agent 的读取接口。缓存未命中时由 Agent 补块，预取进度只影响等待时间。
