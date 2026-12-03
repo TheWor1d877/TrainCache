@@ -61,7 +61,7 @@ MINIO_NODEPORT="${MINIO_NODEPORT:-$(cfg MINIO_NODEPORT)}"
 MINIO_NODEPORT="${MINIO_NODEPORT:-30090}"
 
 # ---- tc 档位(从 COND 或环境变量取,七个组态共用同一档位)----
-# D31:rate 是实验自变量 {100,300,1000}mbit;burst 跟着 rate 走(≈0.1 秒传输量,
+# docs/4.3 的带宽是自变量一节:rate 是实验自变量 {100,300,1000}mbit;burst 跟着 rate 走(≈0.1 秒传输量,
 # config.burst_for_rate);netem 只挂固定 delay,不加随机时延。
 # 真正挂链路的是 tc_apply.sh(它自己推 burst),这里算出来是为了
 # 日志与产物里的数值等于实际挂上的数值——旧写法固定打印 1600k 是失真值。

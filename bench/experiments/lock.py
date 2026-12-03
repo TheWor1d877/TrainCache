@@ -136,7 +136,7 @@ def _seed(cond: dict | None) -> int | None:
 
 def _chunk_size_bytes(cond: dict | None) -> int | None:
     """实验块大小:从 COND dataset.chunk_size_bytes 记录(正式实验 8388608,
-    即 8 MiB,D20;生产默认 67108864 不进 COND)。"""
+    即 8 MiB(docs/4.3 的实验块大小取 8 MiB 一节);生产默认 67108864 不进 COND)。"""
     if not cond or not isinstance(cond.get("dataset"), dict):
         return None
     return cond["dataset"].get("chunk_size_bytes")

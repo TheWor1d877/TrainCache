@@ -19,7 +19,7 @@
 #   档 2A,只挂 netem)、netem_degrade_rate(档 2B,netem 加 tbf 限速)、
 #   minio_down(源站整体下线)、tamper_block(改坏本地块)、stop_ordersrc(订单写端停摆)。
 #   tamper_block 在默认 xxh3 档位就能检出改字节(core/cas/store.go 的 Open 重算
-#   摘要),所以它进强制集;双校验档只覆盖切换之后新写的块(docs/5.2-decisions.md D13)。
+#   摘要),所以它进强制集;双校验档只覆盖切换之后新写的块(docs/5.2 D11)。
 #
 # 集群安全:
 #   · 必须显式给 KUBECONFIG(环境变量)或 --kubeconfig <本轮副本>;不给就拒绝跑。

@@ -84,7 +84,7 @@ else
   WANT_GATEWAY_ENDPOINT=""
 fi
 
-# ---- 网关磁盘缓存开关(D23):TRAINCACHE_GATEWAY_CACHE=1 → gatewayCache=true,
+# ---- 网关磁盘缓存开关(docs/8.2 D119):TRAINCACHE_GATEWAY_CACHE=1 → gatewayCache=true,
 #      =0 → gatewayCache=false。未设置则不动 ConfigMap(保持清单默认 true)。
 #      configMapKeyRef 改值不热生效,改完必须重启网关 Deployment。
 GATEWAY_CACHE_RAW="${TRAINCACHE_GATEWAY_CACHE:-}"

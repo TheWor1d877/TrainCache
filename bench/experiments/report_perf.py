@@ -473,7 +473,7 @@ def fig_source_saving(data):
             series.append(_s(f"{rate}mbit", vals, RATE_COLORS[rate], "line",
                              xAxisIndex=i, yAxisIndex=i))
     return fig("source-saving", "源站节省率随缓存容量比的变化",
-               "节省率 = 1 − agent 回源字节 / 训练侧读字节（D25 对账口径）；上图冷缓存，下图预热；冷缓存的节省来自块级命中，预热的节省来自预热阶段。",
+               "节省率 = 1 − agent 回源字节 / 训练侧读字节（docs/4.3 的命中率口径一节）；上图冷缓存，下图预热；冷缓存的节省来自块级命中，预热的节省来自预热阶段。",
                _opt(grid=grids, xAxis=xaxes, yAxis=yaxes, series=series,
                     legend=_legend()), h=480)
 
@@ -742,7 +742,7 @@ def fig_d25_residual(data):
         cats.append(c["name"].removeprefix("compare-traincache-"))
         vals.append(round((d or 0) / 1e6, 2))
         colors.append(C["teal"])
-    return fig("d25-residual", "源站出站字节与 agent 回源的 D25 对账残差",
+    return fig("d25-residual", "源站出站字节与 agent 回源的命中率对账残差(docs/4.3 的命中率口径一节)",
                "残差应接近 0。该图是测量装置自身的误差台账，不反映系统行为。",
                _opt(xAxis=_x("格", cats, axisLabel={"rotate": 45, "fontSize": 9}),
                     yAxis=_y("残差 (MB)"),

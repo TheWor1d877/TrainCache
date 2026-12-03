@@ -615,7 +615,7 @@ tc_out="$(show_tc 2>/dev/null || true)"
 if printf '%s' "$tc_out" | grep -q 'tbf'; then
     pass "tc qdisc 在位(MinIO Pod eth0)"
     printf '%s\n' "$tc_out" | sed 's/^/      /'
-    # burst 的单位坑(D31;2026-11-03 一次性容器实测):tc 把 1250k 解析成 1 280 000
+    # burst 的单位坑(docs/4.3 的带宽是自变量一节;2026-11-03 一次性容器实测):tc 把 1250k 解析成 1 280 000
     # 字节、回读打印成 1250Kb,命令行同时给的 latency 50ms 不覆盖这个桶。回读值折算
     # 成字节后必须等于 config.burst_for_rate(该档 rate),±1% 容纳 iproute2 按 32 位字
     # 取整掉下的零头(3750k 实测回读 3839962b)。

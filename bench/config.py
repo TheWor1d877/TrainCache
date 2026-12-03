@@ -121,7 +121,7 @@ TC_BURST = "1600k"          # 旧固定值。tc 把 k 解析成 1024:1 638 400 �
 TC_LATENCY = "50ms"         # tbf 的 latency 决定队列长度,不覆盖 burst(容器内实测)
 TC_DELAY = "20ms"
 
-# ---- 带宽档口径(D31:带宽是实验自变量)----
+# ---- 带宽档口径(docs/4.3 的带宽是自变量一节)----
 # rate 的取值集合;COND 的 network.rate_mbit 只能取这些值。
 TC_RATE_MBITS = (100, 300, 1000)
 

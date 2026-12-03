@@ -85,7 +85,7 @@ E2E_NS = "traincache"
 # MinIO 快照前缀(发布会互相覆盖)。alt 数据独立发一份,阶段二切它。
 E2E_DATASET = os.environ.get("E2E_DATASET", "train-e2e")
 E2E_CHUNK_BYTES = 8388608               # 本实验块粒度 8MiB(生产缺省 64MiB),与 up.sh/COND 同口径
-E2E_TRAIN_IMAGE = os.environ.get("E2E_TRAIN_IMAGE", "traincache-trainer:v0.9.3")
+E2E_TRAIN_IMAGE = os.environ.get("E2E_TRAIN_IMAGE", "traincache-trainer:v0.9.4")
 # Pod 名固定:WarmupTask targetRef 按名匹配,ResolvePodIndex 从 -0 后缀解析 index=0
 E2E_POD_NAME = "e2e-train-0"
 E2E_WARMUP_NAME = "e2e-task"
@@ -414,7 +414,7 @@ def summarize_run(run_dir: Path, cond: dict, rep: int) -> dict:
 def _attach_ci(rows: list[dict]) -> None:
     """给每行补上本 COND 的平均数与 bootstrap 95% CI。
 
-    void 轮不进统计(4.3 D14 异常轮整轮作废)。end-to-end 族每场景 2 次采样,只做二值判定,
+    void 轮不进统计(docs/4.3 的异常轮整轮作废一节)。end-to-end 族每场景 2 次采样,只做二值判定,
     不报 CI,CI 列留空。
     """
     valid = [r for r in rows if r.get("void") != "true"]

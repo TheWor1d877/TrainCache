@@ -5,7 +5,7 @@
 # 预热语义:
 #   * 在 jfs-mount Pod 内执行 juicefs warmup /mnt/jfs/,把全部 shard-*.tar
 #     拉入本地缓存(emptyDir)。
-#   * 预热时长单独计时,不计入 makespan(D11 决策)。
+#   * 预热时长单独计时,不计入 makespan(docs/4.3 的对照组公平性一节)。
 #   * 预热完成后再启动训练 Pod(读 /mnt/jfs 全命中缓存)。
 #
 # 依赖:juicefs/up.sh 已运行,jfs-mount Pod 已就绪。

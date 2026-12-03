@@ -12,7 +12,7 @@
 # 数据对齐:
 #   * DataSet.spec.shards 与 trace.json 的 n_tars 一致(默认 16 = 4 GiB;
 #     run_bench.py 按格子下发 N_TARS,此处只是独立调用时的兜底)
-#   * chunkSize 实验口径 8MiB(D20/6.13:1GiB 缓存切 128 块,预取窗口占 1/8;
+#   * chunkSize 实验口径 8MiB(docs/4.3 的实验块大小取 8 MiB 一节:1GiB 缓存切 128 块,预取窗口占 1/8;
 #     生产默认 64MiB 不动;可用 CHUNK_BYTES 环境变量覆盖)
 #   * bucket 取 config.py MINIO_BUCKET(bench-b),与其他组共享
 #
@@ -32,16 +32,16 @@ TRACE_FILE="${TRACE_FILE:-$BENCH_ROOT/experiments/traces/track-16-per-epoch-ep3.
 DATASET="${DATASET:-dataset-4gib}"
 
 # TrainCache 控制面镜像(允许环境变量覆盖)
-# 默认对齐发布版本 v0.9.3：集群上只跑显式发布 tag，不再用 :dev 浮动标签，
+# 默认对齐发布版本 v0.9.4：集群上只跑显式发布 tag，不再用 :dev 浮动标签，
 # 以免 group_up 把已删的 :dev 重新 apply 回来、重建 Pod 拉不到镜像。
-TAG="${TAG:-v0.9.3}"
+TAG="${TAG:-v0.9.4}"
 IMG_MANAGER="${IMG_MANAGER:-ghcr.io/thewor1d877/traincache/controller-manager:$TAG}"
 IMG_WEBHOOK="${IMG_WEBHOOK:-ghcr.io/thewor1d877/traincache/webhook:$TAG}"
 IMG_SCHEDULER="${IMG_SCHEDULER:-ghcr.io/thewor1d877/traincache/kube-scheduler:$TAG}"
 IMG_AGENT="${IMG_AGENT:-ghcr.io/thewor1d877/traincache/traincache-agentd:$TAG}"
 
 # DataSet 参数
-# 实验块大小 8MiB(D20/6.13;生产默认 64MiB 不动;环境变量 CHUNK_BYTES 可覆盖)
+# 实验块大小 8MiB(docs/4.3 的实验块大小取 8 MiB 一节;生产默认 64MiB 不动;环境变量 CHUNK_BYTES 可覆盖)
 CHUNK_BYTES="${CHUNK_BYTES:-8388608}"
 N_TARS="${N_TARS:-$(cfg DATASET_SHARDS)}"   # 主数据集分片数,由 run_bench 按格子下发
 # WarmupTask 预热块数:缺省按 1 GiB 字节算(1GiB / 8MiB = 128 块);
@@ -295,7 +295,7 @@ if [ "$WARMUP_K" = "0" ]; then
   echo "[WARMUP_SECONDS] 0"  # run_bench.py 解析此行
   echo "[WARMUP_BASIS] cold"
 else
-  # fanout 缺省 1(D26):一份预热与 juicefs/fluid 的 warm 组对齐(docs/4.1),
+  # fanout 缺省 1(docs/4.1 的参数总表一节):一份预热与 juicefs/fluid 的 warm 组对齐(docs/4.1),
   # scheduler 按就绪度选落点;节点数只作上限校验,不够 fanout 个直接中止
   S3_NODE_CNT=$(kubectl get nodes -l traincache.io/s3-access=true --no-headers 2>/dev/null | wc -l)
   PREHEAT_FANOUT="${TRAINCACHE_PREHEAT_FANOUT:-1}"

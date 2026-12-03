@@ -14,7 +14,7 @@ rho=4 跑一次，不随 rho 复制（docs/4.2 的 COND 契约一节），被测
   Pod 在 WarmupTask Released 前保持 Pending，Pending 时长天然计入 startup。
   其余组普通调度，直接 Running。
 
-预热时机（任务清单 #2/#7，D23）：
+预热时机（任务清单 #2/#7，docs/4.3 的对照组公平性一节）：
   预热统一在 group_up 里完成、等完成、不计入 makespan（15 分钟超时整轮作废）。
   up.sh 里 tc 限速先于预热挂上：预热与测量走同一条限速链路。
   juicefs 两组的测量 Pod 共置到 jfs-mount 所在节点（CE 单机缓存只在那台）。
@@ -46,7 +46,7 @@ rho=4 跑一次，不随 rho 复制（docs/4.2 的 COND 契约一节），被测
   COMPUTE_MS / READ_WORKERS / READ_QUEUE_DEPTH 全部走 Pod 环境变量，
   模板内不写死。
 
-6.16 命中率对账（D25）：
+6.16 命中率对账（docs/4.3 的命中率口径一节）：
   traincache 组旧口径"块在磁盘存在即 hit"虚高（agent 运行期悄悄回源补块，
   测量体不知道），已作废。主口径改为训练侧 open-time（4.3 命中率）：
   打开块时本地没有即算未命中，hit_rate = (总读字节 − demand_miss 字节) / 总读字节；
@@ -57,7 +57,7 @@ rho=4 跑一次，不随 rho 复制（docs/4.2 的 COND 契约一节），被测
   `kubectl get --raw ...pods/<agentd>:9411/proxy/metrics` 直接抓 agentd。
   JuiceFS/Fluid 无块级命中指标，仍按 warm≈全命中 / cold≈全回源 + 回源
   字节的模型近似，产物 hit_rate_basis 列显式标注近似性。
-  summary 产物补三笔字节成本列：启动预热×fanout、持续预取、切换重预取（D5）。
+  summary 产物补三笔字节成本列：启动预热×fanout、持续预取、切换重预取（docs/4.3 的字节成本三笔全部计入一节）。
 
 4.3 的指标各节与全体判据 口径重跑（2026-10-28）：
   ① 每步算力改墙钟：compute_work() 循环 matmul 直到实测 >= COMPUTE_MS，
@@ -84,7 +84,7 @@ rho=4 跑一次，不随 rho 复制（docs/4.2 的 COND 契约一节），被测
   6. 写入 summary.csv（含 warmup_seconds / rho / status / baseline_substituted /
      trace_sha256 / 三笔字节成本 / hit_rate_basis 列）
 
-D30/D32 接线（2026-10-25，rho 口径 2026-11-06）：
+docs/4.3 的基线与被测格分离与执行结构两节接线（2026-10-25，rho 口径 2026-11-06）：
   · 参跑组按 rho 过滤：rho=4 七组态全跑，其余 rho 只跑 traincache-cold/warm；
     显式 --group 与允许集求交集，越界组态被剔除。
   · 冷组（含 direct，都无预热）跨 rep 复用控制面：进组前做一次全量 cold_reset +
@@ -93,8 +93,8 @@ D30/D32 接线（2026-10-25，rho 口径 2026-11-06）：
     WarmupTask 会停在上一轮 Released（标 warm 实为冷读）。
   · epochs 与 reps 固定 3（config.EPOCHS / config.REPS），--reps 只用于冒烟。
   · Fluid 该组每轮都作废 → 落回同冷热档 JuiceFS 顶位，产物标 baseline_substituted。
-  · status 列两态：ok / void（D14：void 不进汇总）。
-  · D31 带宽格由 runner 现推并打印（rate/burst/BW÷r）；rate 只从 `--rate`
+  · status 列两态：ok / void（docs/4.3 的异常轮整轮作废一节：void 不进汇总）。
+  · docs/4.3 的带宽是自变量一节的带宽格由 runner 现推并打印（rate/burst/BW÷r）；rate 只从 `--rate`
     取，再以 TC_RATE 环境变量连同 TC_DELAY 下发给 up.sh，
     shell 侧据此挂 tc（netem 只有固定 delay）。
 
@@ -112,18 +112,18 @@ D30/D32 接线（2026-10-25，rho 口径 2026-11-06）：
                          统一轨迹参数（默认 3/400/32/1600/20261015/per-epoch，
                          与 bench/config.py D 轨语义对齐：一个 epoch 把全量
                          数据按轨迹顺序恰好过一遍）
-  CHUNK_SIZE             实验块大小，默认 8388608（8MiB，4.3 D20 实验块大小取 8 MiB；
+  CHUNK_SIZE             实验块大小，默认 8388608（8MiB，docs/4.3 的实验块大小取 8 MiB 一节；
                          生产默认 64MiB 不变）
-  DATASET_NAME           TrainCache 快照名，默认 dataset-4gib（4.3 D41 快照与源数据；
+  DATASET_NAME           TrainCache 快照名，默认 dataset-4gib（docs/4.3 的快照与源数据一节；
                          MinIO 内该快照由 trainpublish -chunk-size 8388608
                          发布属后续动作，本脚本只按新名引用）
   TRAINCACHE_CACHE_CAPACITY_BYTES  统一缓存容量，默认 1GiB
   TRAINCACHE_WARMUP_K    warm 组预热块数，显式写入 podDetails[].k；缺省 =
-                         缓存容量/块大小（1GiB/8MiB=128，D20 重标度）。
+                         缓存容量/块大小（1GiB/8MiB=128，docs/4.3 的实验块大小取 8 MiB 一节重标度）。
                          cold 组用 0 作 bench 哨兵，跳过 WarmupTask；省略 k
                          时由 Controller 自动计算，不属于 bench 口径
-  TRAINCACHE_PREFETCH_K  训练侧消费窗口块数（默认 16，docs/4.1 的参数总表一节；D21 对照跑分统一 16）。
-                         agent 侧 lookahead 统一 16 块（D21）：8MiB 下
+  TRAINCACHE_PREFETCH_K  训练侧消费窗口块数（默认 16，docs/4.1 的参数总表一节；对照跑分统一 16）。
+                         agent 侧 lookahead 统一 16 块（docs/4.1 的参数总表一节）：8MiB 下
                          窗口 16×8MiB=128MiB≈缓存 1/8，无退化，不需重标度。
   COMPUTE_MS/READ_WORKERS/READ_QUEUE_DEPTH/READ_TIMEOUT_S
                          6.15 异步预取参数（200/2/2/300）
@@ -137,7 +137,7 @@ D30/D32 接线（2026-10-25，rho 口径 2026-11-06）：
                          无 [calib] 判启动挂起提前失败
   TRAINCACHE_STALL_WATCHDOG_S  无进展看门狗（默认 180s，0 关闭）：[calib] 后
                          日志与 agent 回源字节双判据均无进展判中途冻结提前失败
-  TRAINCACHE_GATEWAY_CACHE  网关磁盘缓存开关（D23）："1" 开、"0" 关，透传到
+  TRAINCACHE_GATEWAY_CACHE  网关磁盘缓存开关（docs/8.2 D119）："1" 开、"0" 关，透传到
                          up.sh → ctrl_up.sh，patch 进 ConfigMap
                          traincache-config 的 gatewayCache（"1"→true、
                          "0"→false），改完 configMapKeyRef 不热生效，由
@@ -251,7 +251,7 @@ TRACE_SEED = int(os.environ.get("SEED", "20261015"))
 TRACE_SHUFFLE = os.environ.get("SHUFFLE", "per-epoch")
 SHARD_SIZE_MB = int(os.environ.get("SHARD_SIZE_MB", "256"))
 
-# ---- 块大小与缓存容量（6.13/D20：实验块 8MiB，生产 64MiB 不变）----
+# ---- 块大小与缓存容量（docs/4.3 的实验块大小取 8 MiB 一节：实验块 8MiB，生产 64MiB 不变）----
 CHUNK_SIZE = int(os.environ.get("CHUNK_SIZE", "8388608"))
 # 分段读粒度：测量脚本按此长度 read()，只累加长度、不保留字节。
 READ_SEGMENT_BYTES = 8 << 20
@@ -284,14 +284,14 @@ def warmup_k_for(cache_bytes: int, block_count: int = 0) -> int:
 
 
 WARMUP_K = warmup_k_for(CACHE_BYTES, dataset_block_count())
-# 消费窗口块数：D21/任务 4.8 要求 lookahead 统一 16（8MiB 下窗口
-# 16×8MiB=128MiB≈缓存 1/8，无退化）；旧默认 8 与 D21 不符，改为 16。
+# 消费窗口块数：任务 4.8 要求 lookahead 统一 16（docs/4.1 的参数总表一节；8MiB 下窗口
+# 16×8MiB=128MiB≈缓存 1/8，无退化）；旧默认 8 与参数总表不符，改为 16。
 PREFETCH_K = int(os.environ.get("TRAINCACHE_PREFETCH_K", "16"))
 # Agent 侧持续预取窗口。pareto2 的自变量是它，训练侧消费窗口 PREFETCH_K
 # 保持 16 不动（docs/4.1 的参数总表一节：两个旋钮）。缺省跟随 PREFETCH_K。
 AGENT_PREFETCH_K = int(os.environ.get(
     "TRAINCACHE_PREFETCH_LOOKAHEAD", str(PREFETCH_K)))
-# 预热节点数(D26):对照链路固定 1 份(与 juicefs/fluid 的 warm 组对齐,docs/4.1),
+# 预热节点数(docs/4.1 的参数总表一节):对照链路固定 1 份(与 juicefs/fluid 的 warm 组对齐,docs/4.1),
 # scheduler 按就绪度选落点;s3-access 节点数只作上限
 PREHEAT_FANOUT = int(os.environ.get("TRAINCACHE_PREHEAT_FANOUT", "1"))
 PREHEAT_FANOUT_MIN = int(os.environ.get("TRAINCACHE_PREHEAT_FANOUT_MIN", "1"))
@@ -299,7 +299,7 @@ PREHEAT_FANOUT_MIN = int(os.environ.get("TRAINCACHE_PREHEAT_FANOUT_MIN", "1"))
 # SchedulingGate 与 WarmupTask 等待，只剩预取与服务端逻辑（4.2 的预热族一节）。
 GATE_MODE = os.environ.get("TRAINCACHE_GATE_MODE", "gated").strip().lower()
 DATA_SOURCE = os.environ.get("TRAINCACHE_DATA_SOURCE", "minio").strip().lower()
-# 网关开关(D23)：只有 "1" 打开;其余取值（含空串/0/true）一律按无网关处理，
+# 网关开关(docs/8.2 D119)：只有 "1" 打开;其余取值（含空串/0/true）一律按无网关处理，
 # 与 bench/scripts/ctrl_up.sh 的归一规则一致。
 GATEWAY_ON = os.environ.get("TRAINCACHE_GATEWAY", "0").strip() == "1"
 # 多读端（网关合并实验）：readers=1 时走原有单读端路径，>1 时分派到
@@ -341,7 +341,7 @@ EVICT_POLICY = os.environ.get("TRAINCACHE_EVICT_POLICY", "heat").strip().lower()
 COND_NAME_OVERRIDE = os.environ.get("TRAINCACHE_COND_NAME", "").strip()
 
 
-# ---- D23/M5：网关磁盘缓存开关 ----
+# ---- docs/8.2 D119/M5：网关磁盘缓存开关 ----
 # 起跑链路的环境变量 TRAINCACHE_GATEWAY_CACHE 取 "1"/"0"，透传到 up.sh，
 # 最终由 ctrl_up.sh patch 进 ConfigMap traincache-config 的 gatewayCache
 # （"1"→true、"0"→false）。环境变量没给时按 COND 的
@@ -384,7 +384,7 @@ TILT = os.environ.get("TRAINCACHE_TILT", "").strip() == "1"
 # 混合访问淘汰族：在 tilt 双 Job 上再切四类分片与中频窗口。
 TILT_MIX = os.environ.get("TRAINCACHE_TILT_MIX", "").strip() == "1"
 
-# ---- D31：带宽档（rate 是实验自变量，取 {100,300,1000} mbit）----
+# ---- docs/4.3 的带宽是自变量一节：带宽档（rate 是实验自变量，取 {100,300,1000} mbit）----
 # 速率只从命令行 --rate 取，缺省 config.TC_RATE。main() 解析后赋值，
 # 再以 TC_RATE 环境变量下发给 up.sh；burst 不写死，由
 # config.burst_for_rate 现推。
@@ -397,7 +397,7 @@ READ_WORKERS = int(os.environ.get("READ_WORKERS", "2"))
 READ_QUEUE_DEPTH = int(os.environ.get("READ_QUEUE_DEPTH", "2"))
 READ_TIMEOUT_S = float(os.environ.get("READ_TIMEOUT_S", "300"))
 
-# ---- 6.16 命中率对账与三笔字节成本（D5/D25）----
+# ---- 6.16 命中率对账与三笔字节成本（docs/4.3 的命中率口径与字节成本三笔全部计入两节）----
 PROMETHEUS_URL = os.environ.get("PROMETHEUS_URL", "").strip()
 FETCH_SAMPLE_S = int(os.environ.get("FETCH_SAMPLE_S", "15"))
 SWITCH_WINDOW_S = float(os.environ.get("COMPARE_SWITCH_WINDOW_S", "60"))
@@ -508,15 +508,15 @@ def pod_timeout_s(group: str = "") -> int:
         return POD_TIMEOUT
     return int(max(POD_TIMEOUT, floor_s * REPLICATION_TIMEOUT_HEADROOM))
 
-# 命中率口径标注（D25，产物列 hit_rate_basis 显式可见）
+# 命中率口径标注（docs/4.3 的命中率口径一节，产物列 hit_rate_basis 显式可见）
 BASIS_TC_OPEN = "open_time_demand_miss_bytes(4.3 命中率:打开时不在本地即未命中)"
-BASIS_TC_SAVING = "origin_saving(1-agent_fetch_bytes/训练侧读字节,D25对账)"
+BASIS_TC_SAVING = "origin_saving(1-agent_fetch_bytes/训练侧读字节,命中率对账)"
 BASIS_TC_UNAVAILABLE = "agent_fetch_unavailable(旧磁盘存在性口径已作废,本轮不报)"
 BASIS_DIRECT = "exact_all_miss(直读全回源)"
-BASIS_JFS_WARM = "approx_warm_all_hit(D25近似:warmup后读≈全命中)"
-BASIS_JFS_COLD = "approx_cold_all_refetch(D25近似:冷读≈全回源)"
-BASIS_FLUID_WARM = "approx_warm_all_hit(D25近似:DataLoad后读≈全命中)"
-BASIS_FLUID_COLD = "approx_cold_all_refetch(D25近似:冷读≈全回源)"
+BASIS_JFS_WARM = "approx_warm_all_hit(命中率近似:warmup后读≈全命中)"
+BASIS_JFS_COLD = "approx_cold_all_refetch(命中率近似:冷读≈全回源)"
+BASIS_FLUID_WARM = "approx_warm_all_hit(命中率近似:DataLoad后读≈全命中)"
+BASIS_FLUID_COLD = "approx_cold_all_refetch(命中率近似:冷读≈全回源)"
 
 # 预热量口径：traincache 只预热缓存容量大小的前缀，JuiceFS/Fluid 预热整档数据集。
 WARMUP_BASIS_PREFIX = "prefix_only(k*chunk*fanout)"
@@ -1019,7 +1019,7 @@ def group_up(group):
     print(f"[up] {group}...")
     env = os.environ.copy()
     env["N_TARS"] = str(N_TARS)
-    # D31：把 rho 与带宽档显式下发给 up.sh —— burst 由 tc_apply 按 rate 推导，
+    # docs/4.3 的带宽是自变量一节：把 rho 与带宽档显式下发给 up.sh —— burst 由 tc_apply 按 rate 推导，
     # netem 只有固定 delay 一种形态，两侧不再各处写死。
     env["RHO"] = str(RHO)
     env["TC_RATE"] = TC_RATE_EFF
@@ -1046,15 +1046,15 @@ def group_up(group):
         # juicefs-warm:up.sh 里自动做 juicefs warmup;juicefs-cold:跳过
         env["JFS_WARMUP"] = "1" if group == "juicefs-warm" else "0"
     if group.startswith("traincache"):
-        # warm 预热 k=WARMUP_K（8MiB 块 → 128 = 整缓存容量；6.13/D20 重标度）；
+        # warm 预热 k=WARMUP_K（8MiB 块 → 128 = 整缓存容量；docs/4.3 的实验块大小取 8 MiB 一节重标度）；
         # cold 传 0 作 bench 哨兵，up.sh 跳过 WarmupTask 创建
         env["TRAINCACHE_WARMUP_K"] = str(WARMUP_K) if group == "traincache-warm" else "0"
         env["TRAINCACHE_PREHEAT_FANOUT"] = str(PREHEAT_FANOUT)
         env["TRAINCACHE_PREHEAT_FANOUT_MIN"] = str(PREHEAT_FANOUT_MIN)
         env["DATASET"] = DATASET_NAME
-        # D23：网关开关透传到 ctrl_up.sh，决定 gatewayEndpoint 与网关副本数
+        # docs/8.2 D119：网关开关透传到 ctrl_up.sh，决定 gatewayEndpoint 与网关副本数
         env["TRAINCACHE_GATEWAY"] = "1" if GATEWAY_ON else "0"
-        # D23/M5：磁盘缓存开关透传到 ctrl_up.sh，patch 进 traincache-config
+        # docs/8.2 D119/M5：磁盘缓存开关透传到 ctrl_up.sh，patch 进 traincache-config
         # 的 gatewayCache（"1"→true、"0"→false），改完由 ctrl_up.sh 重启网关
         env["TRAINCACHE_GATEWAY_CACHE"] = gateway_cache_flag()
     rc, out, err = run_cmd(["bash", str(GROUP_UP[group])], env=env, timeout=3600)
@@ -1290,7 +1290,7 @@ def read_shard(shard, phase):
     global hits, misses
     p = "/mnt/jfs/shard-" + str(shard).zfill(5) + ".tar"
     nbytes = read_file_bytes(p)
-    # JuiceFS 无法输出块级命中指标：按 D25 近似——warm 组 warmup 后读≈全命中，
+    # JuiceFS 无法输出块级命中指标：按命中率口径近似——warm 组 warmup 后读≈全命中，
     # cold 组≈全回源（分片粒度计数，产物 hit_rate_basis 列显式标注近似）。
     with counter_lock:
         read_bytes_phase[phase] = read_bytes_phase.get(phase, 0) + nbytes
@@ -1306,7 +1306,7 @@ def read_shard(shard, phase):
     global hits, misses
     p = "/data/shard-" + str(shard).zfill(5) + ".tar"
     nbytes = read_file_bytes(p)
-    # Fluid 同样无块级命中指标，D25 近似口径（见 JuiceFS 注释）。
+    # Fluid 同样无块级命中指标，命中率口径近似（见 JuiceFS 注释）。
     with counter_lock:
         read_bytes_phase[phase] = read_bytes_phase.get(phase, 0) + nbytes
         if os.environ.get("TRAINCACHE_GROUP") == "fluid-warm":
@@ -1322,9 +1322,9 @@ CACHE_ROOT = "/var/cache/traincache/blocks"
 ORDERS_DIR = "/run/traincache/orders"
 POD_UID = os.environ.get("POD_UID", "unknown-pod")
 DATASET = os.environ.get("TRAINCACHE_DATASET", "dataset-4gib")
-# 6.13/D20：实验块 8MiB（run_bench.py 经 TRAINCACHE_CHUNK_SIZE 下发，勿写死）
+# docs/4.3 的实验块大小取 8 MiB 一节：实验块 8MiB（run_bench.py 经 TRAINCACHE_CHUNK_SIZE 下发，勿写死）
 CHUNK_SIZE = int(os.environ.get("TRAINCACHE_CHUNK_SIZE", "8388608"))
-# D21：对照跑分统一 lookahead=16（与 runner 侧 PREFETCH_K 默认值、agent/svc
+# 对照跑分统一 lookahead=16（docs/4.1 的参数总表一节；与 runner 侧 PREFETCH_K 默认值、agent/svc
 # assemble.go 的 prefetchLookahead=16 三处对齐）。这里只是 env 缺失时的兜底，
 # 正式跑分由 Pod env 下发（run_bench.py create_measure_pod）。
 PREFETCH_K = int(os.environ.get("TRAINCACHE_PREFETCH_K", "16"))
@@ -1386,7 +1386,7 @@ def _hook_read_miss(name, chunk_idx):
                 "reason": "absent"})
 
 # Heartbeat:每 10s 同代际续写当前 epoch 的订单。推进 write_seq 避免 collector 因 ring
-# 停滞 30s 降级到 inotify 兜底(D57);续写必须带 --same-generation——载荷字节相同本不会
+# 停滞 30s 降级到 inotify 兜底(docs/6.2 D42);续写必须带 --same-generation——载荷字节相同本不会
 # 推送,但代际一变读端就按 6.1《订单通道降级》重放订单,等于每 10s 一次虚假 sidecar 重启。
 _hb_stop = threading.Event()
 _hb_epoch = [0]
@@ -1424,7 +1424,7 @@ def _write_order(stage_id="", heartbeat=False):
     """写入当前 epoch 的消费顺序到 ring 文件,触发 agentd 预取。
     6.12:顺序取 trace.json 该 epoch 的分片消费序列(perm 按 repeats 循环),
     不再是线性序;每个 epoch 调用一次(stage_id 不同),体现阶段切换重预取。
-    heartbeat=True 是保活续写:同一份载荷、同一代际只推进 write_seq(D57)。"""
+    heartbeat=True 是保活续写:同一份载荷、同一代际只推进 write_seq(docs/6.2 D42)。"""
     chunks = []
     seen = set()
     snap = _load_snapshot()
@@ -1461,7 +1461,7 @@ def read_shard(shard, phase, only_chunk=None):
     only_chunk 给定时只读该块号，用于混合访问淘汰族的中频与低频读：
     这类读不推进主消费游标，因此命中时也不发 advance 帧。
     注意：hits/misses 只是块级诊断(block_hit_rate_diag 列)——"块在磁盘存在即
-    hit"口径会虚高(agent 运行期悄悄回源补块)，已作废(4.3 D25 命中率口径)；
+    hit"口径会虚高(agent 运行期悄悄回源补块)，已作废(docs/4.3 的命中率口径一节)；
     正式命中率由 runner 侧用 open-time 的 demand_miss 字节账计算。
     分阶段字节（4.3 命中率）：每个块都计入 read_bytes_phase[phase]；块不存在、走
     等待分支时另计入 demand_miss_phase[phase]（按块 size 计）。"""
@@ -2088,7 +2088,7 @@ for epoch in range(epochs):
             if work_s > 0 and not (epoch == 0 and step < 10):
                 stall_samples.append(wait_s / step_s)
         t_last_step = now_epoch()
-        # fig3 需要逐步 stall：recovery.py 按 D40 从每步 wait_s/step_s 算回落。
+        # fig3 需要逐步 stall：recovery.py 按 docs/4.3 的切换回落判据一节从每步 wait_s/step_s 算回落。
         # 只打一行 JSON，runner 解析后写 per_step_*.jsonl（不落 Pod 日志文件）。
         print("[STEP] {\"epoch\":" + str(epoch) +
               ",\"step_in_epoch\":" + str(step) +
@@ -2121,7 +2121,7 @@ compute_actual_ms = round(sum(work_samples) / len(work_samples) * 1000, 1) if wo
 startup_makespan = (t_first_step - t_submit) if t_first_step else 0
 total_makespan = (t_last_step - t_submit) if t_last_step else 0
 # hit_rate: 这里的 hits/misses 是块级诊断计数(已作废)；traincache 的整轮命中率
-# 由 reconcile_metrics 用 open-time 字节账覆盖；juicefs/fluid/direct 组是分片计数口径(D25 近似)。
+# 由 reconcile_metrics 用 open-time 字节账覆盖；juicefs/fluid/direct 组是分片计数口径(命中率口径近似)。
 hit_rate = hits / (hits + misses) if (hits + misses) > 0 else 0
 if _use_agent:
     _hb_stop.set()
@@ -2567,7 +2567,7 @@ def minio_egress_snapshot():
 
 
 # ---------------------------------------------------------------------------
-# 6.16 traincache_fetch_bytes_total 对账（D25）——与 experiments/collect.py 同一指标
+# 6.16 traincache_fetch_bytes_total 对账（docs/4.3 的命中率口径一节）——与 experiments/collect.py 同一指标
 # ---------------------------------------------------------------------------
 _FETCH_LINE_RE = re.compile(
     r'^traincache_fetch_bytes_total\{[^}]*reason="([^"]*)"[^}]*\}\s+([0-9eE+.\-]+)')
@@ -2988,7 +2988,7 @@ def attribute_prefetch_bytes(samples, boundaries, switch_window_s):
 
 
 def s3_fanout_count():
-    """生效的预热 fanout(D26):固定 PREHEAT_FANOUT,节点数只作上限。"""
+    """生效的预热 fanout(docs/4.1 的参数总表一节):固定 PREHEAT_FANOUT,节点数只作上限。"""
     rc, out, _ = kubectl(["get", "nodes", "-l", "traincache.io/s3-access=true",
                           "--no-headers"], timeout=30)
     if rc != 0 or not out.strip():
@@ -3150,7 +3150,7 @@ def write_run_artifacts(out_csv, group, rep, logs, trace_sha):
 
     目录：<cell>/runs/<group>-r<rep>/。单线程负载落一份 per_step_1_w1.jsonl；
     倾斜双 Job（`TRAINCACHE_TILT=1`）落 per_step_a.jsonl + per_step_b.jsonl，
-    且不跑 D40 回落判据——该判据的输入契约是恰好一份 per_step 文件（4.2 的 COND 契约一节）。
+    且不跑 docs/4.3 的切换回落判据一节——该判据的输入契约是恰好一份 per_step 文件（4.2 的 COND 契约一节）。
     与 summary.csv 并列，不覆盖旧产物。单线程形态有切换事件时落 recovery.json；
     无事件（1 epoch 或固定 seed 不退化的情况除外）不写。
     """
@@ -3228,7 +3228,7 @@ def reconcile_metrics(group, metrics, base_snap, samples, final_snap, boundaries
                       cache_base=None, cache_final=None, pre_up_snap=None,
                       origin_egress=None, guard_base=None, guard_final=None,
                       dir_peaks=None, dir_peak_times=None):
-    """6.16：把 D25 命中率口径与 D5 三笔字节成本写进 metrics 行。
+    """6.16：把 docs/4.3 的命中率口径与字节成本三笔全部计入两节写进 metrics 行。
 
     4.3 的命中率、三笔字节成本、缓存峰值与全体判据 增补：预热字节实测、分阶段命中率、源站出站字节对账、淘汰证据三列，
     以及目录峰值的采样点数与实际节拍两列（判据三的盲区读得出）。
@@ -3248,7 +3248,7 @@ def reconcile_metrics(group, metrics, base_snap, samples, final_snap, boundaries
         metrics["warmup_fanout"] = fanout
         metrics["warmup_basis"] = WARMUP_BASIS_PREFIX
     elif group in ("juicefs-warm", "fluid-warm"):
-        # D25 近似：warmup/DataLoad 把整份数据集拉进节点缓存，计 1 份
+        # 命中率口径近似：warmup/DataLoad 把整份数据集拉进节点缓存，计 1 份
         metrics["startup_warmup_bytes"] = N_TARS * SHARD_SIZE_MB * (1 << 20)
         metrics["startup_warmup_model_bytes"] = ""
         metrics["warmup_fanout"] = 1
@@ -3267,7 +3267,7 @@ def reconcile_metrics(group, metrics, base_snap, samples, final_snap, boundaries
         if origin_egress is not None else ""
 
     if group.startswith("traincache") and not direct_read:
-        # ---- traincache 组：fetch 字节 run 窗口增量对账（D25 补注）----
+        # ---- traincache 组：fetch 字节 run 窗口增量对账（命中率口径补注）----
         fetch_d, reason_d = counter_delta(base_snap, final_snap)
         read_b = metrics.get("total_read_bytes", 0)
         miss_parts = [metrics.get("demand_miss_bytes_" + p)
@@ -3283,7 +3283,7 @@ def reconcile_metrics(group, metrics, base_snap, samples, final_snap, boundaries
             # 字节账缺失时不回退旧"磁盘存在即 hit"口径(已作废)，命中率置空
             metrics["hit_rate"] = ""
             metrics["hit_rate_basis"] = BASIS_TC_UNAVAILABLE
-        # 源站节省率（D25 对账列）：省下的源站流量，不等于命中率
+        # 源站节省率（命中率口径对账列）：省下的源站流量，不等于命中率
         if fetch_d is not None and read_b > 0:
             save = 1.0 - fetch_d / read_b
             metrics["source_saving_ratio"] = round(min(1.0, max(0.0, save)), 4)
@@ -3522,7 +3522,7 @@ def row_status(void=False):
     return "void" if void else "ok"
 
 
-# D30：Fluid 整组起不来时落回同冷热档的 JuiceFS 顶位，产物标 baseline_substituted
+# docs/4.3 的基线与被测格分离一节：Fluid 整组起不来时落回同冷热档的 JuiceFS 顶位，产物标 baseline_substituted
 SUBSTITUTE_GROUP = {"fluid-cold": "juicefs-cold", "fluid-warm": "juicefs-warm"}
 
 
@@ -3540,7 +3540,7 @@ def stamp_rows(rows, group, substitute_for=""):
 
 
 def rep_cold_reset(group):
-    """rep 之间的轻冷态（D32 ①）：只删测量 Pod 与节点缓存，不 down/up 组件。
+    """rep 之间的轻冷态（docs/4.3 的执行结构一节 ①）：只删测量 Pod 与节点缓存，不 down/up 组件。
 
     和 cold_reset() 的差别是不动各命名空间的基础设施 Pod（Redis 元数据、挂载点、
     控制面都留着），省掉每轮 ≈2 分钟搭建；冷读口径仍成立——四个缓存目录全清、
@@ -3562,7 +3562,7 @@ def run_group(group, reps, out_csv, trace_json, trace_sha, substitute_for=""):
             substitute_for)
     results = []
     is_tc = group.startswith("traincache")
-    # D32 ①：cold 组（含 direct，都无预热）跨 rep 复用控制面；warm 组每 rep 整轮 down/up。
+    # docs/4.3 的执行结构一节 ①：cold 组（含 direct，都无预热）跨 rep 复用控制面；warm 组每 rep 整轮 down/up。
     reuse = not group.endswith("-warm")
     if reuse:
         cold_reset()                  # 进组前仍做一次全量冷态，保证干净起跑
@@ -4000,7 +4000,7 @@ def merge_rows(old, new):
     """旧行按样本点去留：本次的有效行顶掉同 (group, rep) 的旧行，其余历史行原样保留。
 
     作废行不顶替有效行——一次失败的补跑不该抹掉上一轮的好数据；它自己留在表里，
-    按 D14 不进汇总。
+    按 docs/4.3 的异常轮整轮作废一节不进汇总。
     """
     overwritten = {_row_key(r) for r in new if not _is_void(r)}
     kept = [r for r in old if _row_key(r) not in overwritten]
@@ -4078,13 +4078,14 @@ CSV_FIELDNAMES = ["group", "rho", "family", "load", "gateway",
 
 
 def write_csv(path, results):
-    # 列：四指标 + warmup_seconds(任务#8) + rho/rate/trace_sha256(6.12/6.13/D31)
-    #     + 三笔字节成本与命中率口径标注(6.16/D5/D25) + 实验参数归档(6.13/6.15)
-    #     + status/baseline_substituted(D19/D30：探点与替补一眼可辨，void 不进汇总)
-    #     + gateway(D23：1=经合并回源网关，0=直连源站)
-    #     + gateway_cache(D23：1=网关落盘缓存开，0=只做在途合并)
+    # 列：四指标 + warmup_seconds(任务#8) + rho/rate/trace_sha256(6.12/6.13/4.3 带宽是自变量一节)
+    #     + 三笔字节成本与命中率口径标注(docs/4.3 的字节成本三笔全部计入与命中率口径两节) + 实验参数归档(6.13/6.15)
+    #     + status/baseline_substituted(docs/4.4 的 summary.csv 一节：探点与替补一眼可辨；
+#       void 不进汇总见 docs/4.3 的异常轮整轮作废一节)
+    #     + gateway(docs/8.2 D119：1=经合并回源网关，0=直连源站)
+    #     + gateway_cache(docs/8.2 D119：1=网关落盘缓存开，0=只做在途合并)
     fieldnames = CSV_FIELDNAMES
-    # D23/M5：gateway_cache 与 gateway 并列。本轮新行写当前生效的臂；
+    # docs/8.2 D119/M5：gateway_cache 与 gateway 并列。本轮新行写当前生效的臂；
     # 既有行保留自己那一列的值（老 CSV 没有这一列时按 0 记——缓存层落地前
     # 的产物本就没有磁盘缓存），追加口径下不改历史行的臂。
     for r in results:
@@ -4180,9 +4181,9 @@ def selftest():
          stall 样本，避免除零）；快照缺片的作废原因落 read_error；
       6. rho 口径的纯函数：按 rho 过滤参跑组、status 两态、带宽格的
          burst 推导、Fluid 全废才顶位；
-      7. D23 网关开关：summary.csv 的 gateway 列位次、取值映射 1/0、透传给 up.sh；
+      7. docs/8.2 D119 网关开关：summary.csv 的 gateway 列位次、取值映射 1/0、透传给 up.sh；
       8. 产物写入的只追加口径：补跑同一张 CSV 不得截断既有行；
-      9. 逐步打点的两种形态：倾斜双 Job 落 per_step_a/b 两份且不跑 D40 判据，
+      9. 逐步打点的两种形态：倾斜双 Job 落 per_step_a/b 两份且不跑 docs/4.3 的切换回落判据一节，
          单线程形态仍是一份 per_step_1_w1.jsonl；
       10. 淘汰证据三列（4.3 缓存峰值与声明容量、全体判据）：指标行解析、counter 归零起算、证据缺失留空、
          作废判据的边界，以及三列进 summary.csv 的形态；
@@ -4190,7 +4191,7 @@ def selftest():
          差集已删、预算从 runner 下发进 Pod 并随产物落盘；
       12. 倾斜 run 的 Pod 闸门按字节地板推导：非倾斜档仍用常量，倾斜档由
          epoch 数、分片数与限速带宽推出，正常推进的 run 不再被截成 pod_failed；
-      13. D23 网关磁盘缓存开关：summary.csv 的 gateway_cache 列位次与取值映射
+      13. docs/8.2 D119 网关磁盘缓存开关：summary.csv 的 gateway_cache 列位次与取值映射
          1/0、环境变量 TRAINCACHE_GATEWAY_CACHE 的取值口径、透传到 up.sh，
          以及这一列随产物落盘。
       14. 块级下载时间：直方图解析与 p50/p90 分位数，五列进 summary.csv；
@@ -4421,7 +4422,7 @@ def selftest():
           f"100 档只跑 {low_pick}（越界剔除 {low_mix_drop}）；status ok/void、"
           f"带宽 burst 推导、rate 裸数字补 mbit、替补全废判据均自洽")
 
-    # ---- 7) D23 网关开关：新列、取值映射与透传 ----
+    # ---- 7) docs/8.2 D119 网关开关：新列、取值映射与透传 ----
     if CSV_FIELDNAMES[:5] != ["group", "rho", "family", "load", "gateway"]:
         raise AssertionError("自测：group 之后应为 rho/family/load/gateway")
     if "gateway" not in CSV_FIELDNAMES:
@@ -4434,7 +4435,7 @@ def selftest():
     import inspect  # noqa: PLC0415
     if 'env["TRAINCACHE_GATEWAY"]' not in inspect.getsource(group_up):
         raise AssertionError("自测：group_up 没有把网关开关透传给 up.sh")
-    print(f"[selftest] 7) D23 网关开关：gateway 列紧随 load，gateway_cache 紧随 gate_mode，"
+    print(f"[selftest] 7) docs/8.2 D119 网关开关：gateway 列紧随 load，gateway_cache 紧随 gate_mode，"
           f"映射 1/0 正确，GATEWAY_ON={GATEWAY_ON} 已透传到 up.sh")
 
     # ---- 8) 只追加不覆盖：同格补跑不得截断既有行 ----
@@ -4465,7 +4466,7 @@ def selftest():
     print("[selftest] 8) 只追加不覆盖：同格补跑顶掉同 (group,rep) 有效行，"
           "保留其余历史行，作废行不顶替有效行")
 
-    # ---- 9) 倾斜双 Job 的逐步打点：落 a/b 两份，不进 D40 判据 ----
+    # ---- 9) 倾斜双 Job 的逐步打点：落 a/b 两份，不进 docs/4.3 的切换回落判据一节 ----
     _tilt_logs = (
         "[EPOCH_BOUNDARY] epoch=0 ts=1000.0 at_step=0 kind=start\n"
         '[STEP-A] {"step":1,"wait_s":0.5,"step_s":1.5,'
@@ -4486,7 +4487,7 @@ def selftest():
         if _names != ["per_step_a.jsonl", "per_step_b.jsonl", "run.json"] or _n != 2:
             raise AssertionError(
                 "自测：倾斜双 Job 应落 per_step_a.jsonl + per_step_b.jsonl 两份、"
-                "不产 recovery.json（D40 判据的输入契约是恰好一份 per_step 文件）")
+                "不产 recovery.json（docs/4.3 的切换回落判据一节的输入契约是恰好一份 per_step 文件）")
     # 单线程形态不变：一份 per_step_1_w1.jsonl
     with tempfile.TemporaryDirectory() as td:
         _rd, _n = write_run_artifacts(
@@ -4496,7 +4497,7 @@ def selftest():
             '"shard":"shard-00000.tar"}\n', "sha")
         if sorted(p.name for p in _rd.iterdir()) != ["per_step_1_w1.jsonl", "run.json"]:
             raise AssertionError("自测：单线程形态的逐步打点文件名被改动")
-    print("[selftest] 9) 倾斜双 Job 落 per_step_a/b 两份且不跑 D40；"
+    print("[selftest] 9) 倾斜双 Job 落 per_step_a/b 两份且不跑 docs/4.3 的切换回落判据一节；"
           "单线程形态仍是一份 per_step_1_w1.jsonl")
 
     # ---- 10) 淘汰证据三列（4.3 缓存峰值与声明容量、全体判据）：指标解析、增量口径、作废判据与产物列 ----
@@ -4795,7 +4796,7 @@ def selftest():
           f"1000mbit 快格回到 {POD_TIMEOUT}s，显式 POD_TIMEOUT 优先，"
           f"非 traincache 组态不受影响")
 
-    # ---- 13) D23/M5 网关磁盘缓存开关：新列、取值映射、环境变量与透传 ----
+    # ---- 13) docs/8.2 D119/M5 网关磁盘缓存开关：新列、取值映射、环境变量与透传 ----
     if "gateway_cache" not in CSV_FIELDNAMES:
         raise AssertionError("自测：summary.csv 缺 gateway_cache 列")
     if CSV_FIELDNAMES.index("gateway_cache") != CSV_FIELDNAMES.index("gate_mode") + 1:
@@ -4836,7 +4837,7 @@ def selftest():
         rows = list(csv.DictReader(open(p, newline="")))
         if len(rows) != 1 or rows[0]["gateway_cache"] != gateway_cache_flag():
             raise AssertionError(f"自测：gateway_cache 列没随产物落盘：{rows}")
-    print(f"[selftest] 13) D23 缓存开关：gateway_cache 列紧随 gate_mode，映射 1/0 正确，"
+    print(f"[selftest] 13) docs/8.2 D119 缓存开关：gateway_cache 列紧随 gate_mode，映射 1/0 正确，"
           f"GATEWAY_CACHE_ON={GATEWAY_CACHE_ON} 已透传到 up.sh，列随产物落盘")
 
     # ---- 14) 块级下载时间列：直方图解析与分位数 ----
@@ -5082,7 +5083,7 @@ def main():
                   f"(data={data_bytes}B cache={CACHE_BYTES}B "
                   f"rate={rate_mbit} reps={reps})")
         print("[dry-run] 冷组（含 direct）跨 rep 复用控制面，warm 组每轮整组 down/up；"
-              "Fluid 全轮作废时按 D30 落回 JuiceFS 同冷热档顶位")
+              "Fluid 全轮作废时按 docs/4.3 的基线与被测格分离一节落回 JuiceFS 同冷热档顶位")
         print(f"[dry-run] 未连集群、未起 Pod，{out_root} 未写入")
         return
 
@@ -5098,7 +5099,7 @@ def main():
         results = run_group(group, reps, cell_csv, trace_json, trace_sha)
         all_results.extend(results)
         write_csv(cell_csv, results)
-        # D30：Fluid 整组起不来 → 落回同冷热档的 JuiceFS 顶位并标记
+        # docs/4.3 的基线与被测格分离一节：Fluid 整组起不来 → 落回同冷热档的 JuiceFS 顶位并标记
         sub = SUBSTITUTE_GROUP.get(group)
         if sub and needs_substitution(results):
             if sub in picked:
@@ -5106,7 +5107,7 @@ def main():
                       f"不重复顶位；{group} 这一格按空缺处理")
             else:
                 print(f"[substitute] {group} 全 {len(results)} 轮作废 → 用 {sub} 顶位"
-                      f"（产物标 baseline_substituted={group}，D30）", flush=True)
+                      f"（产物标 baseline_substituted={group}，docs/4.3 的基线与被测格分离一节）", flush=True)
                 sub_rows = run_group(sub, reps, cell_csv, trace_json, trace_sha,
                                      substitute_for=group)
                 all_results.extend(sub_rows)
