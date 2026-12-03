@@ -1,7 +1,7 @@
-// Package evictor 实现磁盘淘汰循环(设计《回收与磁盘淘汰》;decisionsD24)。
+// Package evictor 实现磁盘淘汰循环(设计《回收与磁盘淘汰》;decisionsD30)。
 //
-// 分层(D24/Q5):淘汰与 GC 是两件事——core Sweep 只做引用回收(语义不变),本包经
-// core cas.Evict(core D28)删除仍是 CURRENT 活块的本地副本:索引条目与引用关系不动,
+// 分层(D30/Q5):淘汰与 GC 是两件事——core Sweep 只做引用回收(语义不变),本包经
+// core cas.Evict(core D21)删除仍是 CURRENT 活块的本地副本:索引条目与引用关系不动,
 // 之后要用经 Lookup → Open miss → fetch 重下(不重复 Acquire)。循环每 Interval(默认
 // 30s)查一次磁盘利用率:
 //
@@ -38,7 +38,7 @@ import (
 	"traincache/core/cas"
 )
 
-// 配置默认值(D24;k/Δ/M 的百分数经 Config 传入,内部折算为 0..1)。
+// 配置默认值(D30;k/Δ/M 的百分数经 Config 传入,内部折算为 0..1)。
 const (
 	defaultInterval        = 30 * time.Second
 	defaultTriggerPercent  = 80 // k
@@ -46,7 +46,7 @@ const (
 	defaultCriticalPercent = 90 // M
 )
 
-// heatHalfLife 是新鲜度 R 的半衰期 T_R(D24:6h;R = 0.5^(Δt/T_R),Δt = now − LastTouch)。
+// heatHalfLife 是新鲜度 R 的半衰期 T_R(D30:6h;R = 0.5^(Δt/T_R),Δt = now − LastTouch)。
 const heatHalfLife = 6 * time.Hour
 
 // EvictionEntry 是淘汰候选(热度侧全量快照的一条;形状冻结于设计《回收与磁盘淘汰》)。
@@ -114,7 +114,7 @@ type Evictor struct {
 	protected ProtectedSource
 	m         *metrics.Registry
 	cfg       Config
-	policy    Policy // M4 淘汰策略(nil 回退 HeatPolicy;D8 heat 档行为不变)
+	policy    Policy // M4 淘汰策略(nil 回退 HeatPolicy;D44 heat 档行为不变)
 
 	interval time.Duration // cfg.Interval 补齐默认后的值
 	trigger  float64       // k/100
@@ -138,7 +138,7 @@ type Evictor struct {
 
 // New 构造淘汰循环。cs 必填(只经 cas.Evict 删本地副本);heat/protected 可为 nil
 // (无候选/无保护);m 可为 nil(不打点);policy 为 nil 时回退 HeatPolicy(M4:
-// heat 档行为逐字不变);cfg 零值字段取默认(D24)。
+// heat 档行为逐字不变);cfg 零值字段取默认(D30)。
 func New(cs *cas.Store, heat HeatSource, protected ProtectedSource, m *metrics.Registry, policy Policy, cfg Config) *Evictor {
 	cfg = cfg.withDefaults()
 	usage := cfg.Usage
@@ -464,7 +464,7 @@ func (e *Evictor) incProtectedSkipped(result string, n int64) {
 	}
 }
 
-// freshness 计算新鲜度 R = 0.5^(Δt/T_R)(D24;T_R = heatHalfLife,Δt = now − LastTouch,
+// freshness 计算新鲜度 R = 0.5^(Δt/T_R)(D30;T_R = heatHalfLife,Δt = now − LastTouch,
 // LastTouch 为零值 → R 下溢为 0)。包级函数,供 HeatPolicy 与测试复用(M4)。
 func freshness(now, lastTouch time.Time) float64 {
 	return math.Pow(0.5, float64(now.Sub(lastTouch))/float64(heatHalfLife))
@@ -594,7 +594,7 @@ func (e *Evictor) statBlockSize(fp cas.Fingerprint) int64 {
 }
 
 // OnStoreOpen 处理 Store.Open 前置事件:对首次 Open 且已存在的块 stat 文件 size 并累计
-// 到字节维度(D58"只统计 Agent 自己写的块")。同一 fp 重复 Open 幂等(seenFPs 去重);
+// 到字节维度(D43"只统计 Agent 自己写的块")。同一 fp 重复 Open 幂等(seenFPs 去重);
 // 未启用字节维度(cacheCapacityBytes ≤ 0)时直接 no-op。供装配层合并 observer 调用。
 //
 // Open 前置事件对缺失块同样触发(预取的就绪探测、ETA、回填都先 Open 再看命中与否)。
@@ -616,7 +616,7 @@ func (e *Evictor) OnStoreOpen(fp cas.Fingerprint) {
 
 // OnStorePut 处理 Store.Put 后置事件:对首次 Put 的块累计该块占用的磁盘字节数
 // (Put 返回的纯数据长度 + cas.HeaderSize 块头 = 块文件 size)到字节维度
-// (D58"只统计 Agent 自己写的块")。同一 fp 重复 Put 幂等(seenFPs 去重,
+// (D43"只统计 Agent 自己写的块")。同一 fp 重复 Put 幂等(seenFPs 去重,
 // 与 OnStoreOpen 共享去重表:Put 先于 Open,后续 Open 自动跳过);未启用字节维度时
 // 直接 no-op。供装配层合并 observer 调用。
 //
@@ -635,7 +635,7 @@ func (e *Evictor) OnStorePut(fp cas.Fingerprint, size int64) {
 	e.AddBytes(size + cas.HeaderSize)
 }
 
-// AddBytes 增量加字节累计(设计《回收与磁盘淘汰》D58:外部 hook 注册;cas.Open 成功后调用)。
+// AddBytes 增量加字节累计(设计《回收与磁盘淘汰》D43:外部 hook 注册;cas.Open 成功后调用)。
 // n < 0 忽略(避免负增量异常)。
 func (e *Evictor) AddBytes(n int64) {
 	if n > 0 {

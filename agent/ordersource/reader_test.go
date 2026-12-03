@@ -378,7 +378,7 @@ func TestReaderGeneration(t *testing.T) {
 	}
 }
 
-// ---------------- 丢单计数(设计《订单通道降级》 / decisionsD63) ----------------
+// ---------------- 丢单计数(设计《订单通道降级》 / decisionsD48) ----------------
 
 // TestDroppedTotalsResync 首次接入跳过的历史不计数;已接入后新代际跳读按跳过序号数计入 resync。
 func TestDroppedTotalsResync(t *testing.T) {
@@ -907,7 +907,7 @@ func TestReaderLastAdvanceInitialSnapshot(t *testing.T) {
 
 	la := r.LastAdvance()
 	if la.IsZero() {
-		t.Fatal("首次有效快照应视为推进(D29)")
+		t.Fatal("首次有效快照应视为推进(D48)")
 	}
 	if !la.After(before) && !la.Equal(before) {
 		t.Errorf("LastAdvance = %v 早于构造前 %v", la, before)
@@ -980,7 +980,7 @@ func TestReaderLastAdvanceBadHeaderStaysZero(t *testing.T) {
 	}
 	time.Sleep(quietWindow)
 	if got := r.LastAdvance(); !got.IsZero() {
-		t.Fatalf("坏头 LastAdvance = %v, want 零值(D29)", got)
+		t.Fatalf("坏头 LastAdvance = %v, want 零值(D48)", got)
 	}
 }
 

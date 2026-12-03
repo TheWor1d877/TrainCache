@@ -33,7 +33,7 @@ const (
 )
 
 // RateSample is one in-memory slope observation for a Pod. rateHistory is
-// never persisted (D24) and is empty after a controller restart.
+// never persisted) and is empty after a controller restart.
 type RateSample struct {
 	At   time.Time
 	Rate float64
@@ -99,7 +99,7 @@ func (t *pollTracker) record(key progressKey, generation, seq uint64) {
 // whatever its seq. Placement calls it after it (re)created a task on the
 // Agent: the Agent treats a resubmitted cancelled task as a new task and
 // restarts seq at 1, and keeping the old mark would discard every later report
-// as stale (docs/7.1-design.md《分配与下发差异》, docs/7.2 D46).
+// as stale (docs/7.1-design.md《分配与下发差异》, docs/7.2 D96).
 func (t *pollTracker) forget(taskUID string, podIndex int32, node string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -147,7 +147,7 @@ func (t *pollTracker) nodeFailed(taskUID, node string, generation uint64, pods i
 }
 
 // markReleased records the highest generation whose gate decision this process
-// has committed to the API server (D44).
+// has committed to the API server (D94).
 func (t *pollTracker) markReleased(taskUID string, generation int64) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -172,7 +172,7 @@ func (t *pollTracker) committedRelease(taskUID string, generation int64) bool {
 }
 
 // recordRate keeps at most the two most recent samples and drops a sample that
-// arrives inside MinInterval of the previous one (D24, condition ② input).
+// arrives inside MinInterval of the previous one (D72, condition ② input).
 func (t *pollTracker) recordRate(taskUID string, podIndex int32, at time.Time, rate float64, minInterval time.Duration) {
 	if minInterval < 0 {
 		minInterval = 0
@@ -340,7 +340,7 @@ func (r *Reconciler) pollReadiness(
 			}
 
 			// The Agent holds this task; the generation and window block count
-			// it reports decide whether placement sends an Update (D47). This
+			// it reports decide whether placement sends an Update (D97). This
 			// is recorded before the stale-response drops below so a lagging
 			// Agent is still seen.
 			tasks[pairKey] = AgentTaskObservation{
@@ -411,7 +411,7 @@ func (r *Reconciler) pollReadiness(
 	}
 
 	// Sample one rate per Pod. After GWAA has recorded the Pod's
-	// preheat node set the sample is the maximum over that set (D14); before
+	// preheat node set the sample is the maximum over that set (D72); before
 	// assignment it follows the best reported candidate. Samples stay in
 	// memory only.
 	minInterval := task.Spec.Gate.MinInterval.Duration
@@ -524,7 +524,7 @@ func pollPending(task *traincachev1alpha1.WarmupTask, facts map[readinessKey]rea
 // buildPodDetails writes one PodNodeReadiness per (Pod, preheat node) pair.
 // assignment == nil keeps the node set currently recorded in status.
 // minUnmet is a per-Pod map produced by GWAA; when non-nil, every entry of
-// the same Pod carries the same MinUnmet flag (D40). nil keeps the previous
+// the same Pod carries the same MinUnmet flag (D90). nil keeps the previous
 // value via carryReadinessFact.
 // Each entry's fact is this round's observation for the pair; without a fresh
 // observation the previous fact is preserved when the pair did not change. A

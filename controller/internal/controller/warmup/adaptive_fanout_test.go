@@ -1,6 +1,6 @@
 package warmup
 
-// Adaptive fanout acceptance tests (docs/7.2 D39):
+// Adaptive fanout acceptance tests (docs/7.2 D89):
 // the controller passes both bounds to GWAA, then drives status, score
 // annotations, gate inputs and logs from the actual Assignment instead of the
 // fanout maximum.

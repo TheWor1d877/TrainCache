@@ -1,6 +1,6 @@
 package svc
 
-// 8.1 §4.2:read_miss 只进 60s 汇总(指标口径不变),失败路径原有 Warn 不受影响;
+// logging.md 的汇总行一节:read_miss 只进 60s 汇总(指标口径不变),失败路径原有 Warn 不受影响;
 // 预热任务结束时提前输出该任务的下载汇总。
 
 import (

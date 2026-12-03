@@ -19,7 +19,7 @@ service NodeService {
 }
 
 // 北向:Agent → Controller,块级任务上报。
-// 保留占位不实现:服务端返回 Unimplemented,控制面不用这个通道(decisions D67)。
+// 保留占位不实现:服务端返回 Unimplemented,控制面不用这个通道(decisions D53)。
 service ReportService {
   rpc ReportBlocks(stream BlockReport) returns (ReportAck);
 }
@@ -59,7 +59,7 @@ message GetPreheatStatusRequest {
 }
 
 message PreheatStatus {
-  // 任务状态机(D7)
+  // 任务状态机(D58)
   enum State {
     QUEUED = 0;
     RUNNING = 1;
@@ -101,7 +101,7 @@ message UpdatePreheatResponse {
   string message = 2;
 }
 
-// 8.x 增量:取消任务(幂等)。取消会撤回本任务尚未完成的下载(D62:
+// 8.x 增量:取消任务(幂等)。取消会撤回本任务尚未完成的下载(D47:
 // 取消任务级下载作用域,准入排队与在途块一并退出),已完成块数保留。
 message CancelPreheatRequest {
   string task_id = 1;

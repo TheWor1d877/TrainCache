@@ -251,7 +251,7 @@ func TestPoolReusesConnectionPerNode(t *testing.T) {
 }
 
 // TestPoolInjectsRequestMetadata 断言四个 RPC 都从 ctx 取三键注入 outgoing
-// metadata，且没有身份时不写空键（docs/8.1 §5 第 4 跳）。
+// metadata，且没有身份时不写空键（docs/logging.md 的请求标识与跨进程主键一节（第 4 跳））。
 func TestPoolInjectsRequestMetadata(t *testing.T) {
 	fake, lis := startFakeServer(t)
 	pool := testPool(lis, time.Second, nil)

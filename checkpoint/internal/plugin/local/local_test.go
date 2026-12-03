@@ -431,7 +431,7 @@ func TestMoveReplacesExistingFile(t *testing.T) {
 	}
 }
 
-// putRankManifest 按后端布局直接写出某个 rank 的 manifest。D25 用例要造的
+// putRankManifest 按后端布局直接写出某个 rank 的 manifest。D135 用例要造的
 // 是「编号 ≥ 声明 world_size 的已提交份」，走 save 会被 rank < world_size 的
 // 参数校验拦住，只能按布局落对象。
 func putRankManifest(t *testing.T, root, task string, step int64, rank, world, epoch int) {
@@ -470,7 +470,7 @@ func sha256Hex(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// TestStepCompleteRequiresExactRankSet 锁住 D25：完整性按 rank 集合恰好
+// TestStepCompleteRequiresExactRankSet 锁住 D135：完整性按 rank 集合恰好
 // 等于 {0 … world_size-1} 判定，缺份与多出份都判不完整。
 func TestStepCompleteRequiresExactRankSet(t *testing.T) {
 	const world = 3
@@ -509,7 +509,7 @@ func TestStepCompleteRequiresExactRankSet(t *testing.T) {
 	}
 }
 
-// TestStepCompleteIgnoresInFlightAndOddNames 锁住 D25 的边界：多余份只在
+// TestStepCompleteIgnoresInFlightAndOddNames 锁住 D135 的边界：多余份只在
 // manifest 已写出时才算提交；编号越界与不认识的名字都不参与集合比对。
 func TestStepCompleteIgnoresInFlightAndOddNames(t *testing.T) {
 	const world = 3

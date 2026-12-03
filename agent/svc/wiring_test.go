@@ -4,7 +4,7 @@ package svc
 // 全部装置经 assembleWith(objectstore.Mock, 临时目录)构造,不依赖网络与外部服务;
 // 断言覆盖:
 //   - 字段完整性(Agent 导出字段齐全 + collector 懒绑定前为 nil);
-//   - 重扫描修复闭环(损坏本地块 → 隔离 → 经 D25 键修复 → NodeStatus 动态字段);
+//   - 重扫描修复闭环(损坏本地块 → 隔离 → 经 D31 键修复 → NodeStatus 动态字段);
 //   - /metrics handler 可 gather 七线指标族;
 //   - collector 懒绑定与钩子三型帧(open_report 热度 / advance 预取命中 / stage_switch 阶段);
 //   - 淘汰闭环(装配层 HeatSource/ProtectedSource/Sweep 适配 + RunOnce);
@@ -37,11 +37,11 @@ import (
 // wiringDataset 是接线集成测试的数据集名。
 const wiringDataset = "wd"
 
-// wiringBlock 描述一个接线测试块(本地 CAS + 索引 + 可选源站 D25 键)。
+// wiringBlock 描述一个接线测试块(本地 CAS + 索引 + 可选源站 D31 键)。
 type wiringBlock struct {
 	path    string
 	content string
-	source  bool // true = 在源站放 D25 键(<dataset>/blocks/<path>#0)
+	source  bool // true = 在源站放 D31 键(<dataset>/blocks/<path>#0)
 }
 
 // newWiringAgent 以 Mock 源站 + 临时目录装配 Agent(与 Assemble 同构,仅换 store 与路径);
@@ -83,7 +83,7 @@ func commitWiringBlocks(t *testing.T, ag *Agent, dataset string, blocks ...wirin
 		fps[b.path+"#0"] = fp
 		entries = append(entries, index.Entry{Path: b.path, Chunk: 0, Size: n, Fingerprint: fp})
 		if b.source {
-			key := dataset + "/blocks/" + b.path + "#0" // D25 字面量(独立于实现,防键布局漂移)
+			key := dataset + "/blocks/" + b.path + "#0" // D31 字面量(独立于实现,防键布局漂移)
 			if _, err := ag.ObjectStore.Put(ctx, key, strings.NewReader(b.content), int64(len(b.content))); err != nil {
 				t.Fatalf("源站 Put(%s): %v", key, err)
 			}
@@ -146,14 +146,14 @@ func startWiringBackground(t *testing.T, ag *Agent) {
 func TestWiringFieldsRescanRepairAndStatus(t *testing.T) {
 	ag, cfg := newWiringAgent(t)
 
-	// 字段完整性:导出字段齐全;collector 装配期构造(D63,不绑 ring)。
+	// 字段完整性:导出字段齐全;collector 装配期构造(D48,不绑 ring)。
 	if ag.CS == nil || ag.Fetcher == nil || ag.ObjectStore == nil || ag.Metrics == nil ||
 		ag.Orders == nil || ag.Prefetch == nil || ag.Preheat == nil || ag.Rescan == nil ||
 		ag.Evictor == nil || ag.HookSock == nil || ag.Collector == nil {
 		t.Fatalf("Agent 字段不齐全: %+v", ag)
 	}
 
-	// 预置:一块正常 + 一块将被破坏(源站备好 D25 键 → 修复重下可成功)。
+	// 预置:一块正常 + 一块将被破坏(源站备好 D31 键 → 修复重下可成功)。
 	fps := commitWiringBlocks(t, ag, wiringDataset,
 		wiringBlock{path: "g-000.tar", content: "wiring-good"},
 		wiringBlock{path: "r-000.tar", content: "wiring-bad", source: true},
@@ -366,7 +366,7 @@ func setDegradeTickInterval(t *testing.T, d time.Duration) {
 	t.Cleanup(func() { degradeTickInterval = old })
 }
 
-// TestWiringDegradeAggregation:订单通道状态聚合(设计《订单通道降级》/D63;注入时钟造停滞)——
+// TestWiringDegradeAggregation:订单通道状态聚合(设计《订单通道降级》/D48;注入时钟造停滞)——
 //   - 无 reader:none、gauge=0、各状态计数为 0;
 //   - reader 出现且推进正常:healthy、gauge=0,订单正常推送;
 //   - 时钟错位(> 停滞阈值):stalled/all_stalled、gauge=1,但订单投递不受影响;

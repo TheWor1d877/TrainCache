@@ -8,7 +8,7 @@ import (
 	corelog "traincache/core/logging"
 )
 
-// logDroppedName 是日志采样/限流丢弃计数 family(8.1 §3.3;使用说明 §七)。
+// logDroppedName 是日志采样/限流丢弃计数 family(logging.md 的汇总行一节;使用方式见 logging.md 的日志使用方式一节)。
 const logDroppedName = "traincache_log_dropped_total"
 
 // logDroppedLevels 是 level 标签的固定取值,顺序与 Sampler 的四档计数一致。
@@ -34,7 +34,7 @@ func NewLogDroppedCollector(sampler *corelog.Sampler) *LogDroppedCollector {
 		sampler: sampler,
 		desc: prometheus.NewDesc(
 			logDroppedName,
-			"被采样、去重或令牌桶丢弃的日志条数(component,level;8.1 §3.3)",
+			"被采样、去重或令牌桶丢弃的日志条数(component,level;logging.md 的汇总行一节)",
 			[]string{"component", "level"},
 			nil,
 		),

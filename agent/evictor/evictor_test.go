@@ -1,6 +1,6 @@
 package evictor
 
-// 本文件按 6.2 D24(磁盘淘汰策略)与 D58(缓存字节上限与淘汰双维度触发)的判据覆盖:
+// 本文件按 6.2 D30(磁盘淘汰策略)与 D43(缓存字节上限与淘汰双维度触发)的判据覆盖:
 // 触发线/危险线阈值行为(淘汰序与 S 升序、危险线
 // R 清零、降至 k-Δ / k-2Δ 停下)、8 块硬保护豁免、pin 块 ErrInUse 跳过、Sweep 先于
 // Evict 与 GC 打点;另覆盖配置默认值、除零/查询失败防御、Start 周期与 ctx 退出。
@@ -97,7 +97,7 @@ func (f *fakeHeat) callCount() int {
 	return f.calls
 }
 
-// fakeProtected 是注入的硬保护集合(D24:cursor + lookahead 16 块)。
+// fakeProtected 是注入的硬保护集合(D30:cursor + lookahead 16 块)。
 type fakeProtected struct {
 	fps []cas.Fingerprint
 }
@@ -313,7 +313,7 @@ func TestRunOnceDangerLineClearsFreshness(t *testing.T) {
 	fx := newEvictFixture(t)
 	// normal 序(S):C(0.3) → B(0.9) → A(1.0);danger 序(h):C(0.3) → A(0.6) → B(0.9)。
 	// 第二轮淘汰 A(而非 B)即证明 R 已清零:低 h 高 R 的纯投机块 A(预取了还没被读)
-	// 先于高 h 低 R 的 B 被牺牲——"激进"口径(D24;设计《回收与磁盘淘汰》"按 h 升序")。
+	// 先于高 h 低 R 的 B 被牺牲——"激进"口径(D30;设计《回收与磁盘淘汰》"按 h 升序")。
 	fpA := fx.putBlock(t, "danger-a")
 	fpB := fx.putBlock(t, "danger-b")
 	fpC := fx.putBlock(t, "danger-c")

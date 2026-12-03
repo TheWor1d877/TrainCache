@@ -5,7 +5,7 @@ import "sync/atomic"
 // 格式错误 kind(traincache_ordersource_format_errors_total 的 reason 标签取值)。
 const (
 	errKindMagic   = "magic"   // magic 读不出或不是 "TCO1"
-	errKindVersion = "version" // version / 几何非法(D22 上限:slot_size∈[16,64MiB]、slot_count∈[1,1024])
+	errKindVersion = "version" // version / 几何非法(D29 上限:slot_size∈[16,64MiB]、slot_count∈[1,1024])
 )
 
 // 包级累计计数(atomic):svc 每 tick 以绝对值同步到 Prometheus counter。
@@ -16,7 +16,7 @@ var (
 	formatErrorsVersion atomic.Int64
 )
 
-// 丢单累计计数(设计《订单通道降级》 / decisionsD63):svc 每 tick 以绝对值同步到
+// 丢单累计计数(设计《订单通道降级》 / decisionsD48):svc 每 tick 以绝对值同步到
 // traincache_orders_dropped_total{reason}(reason ∈ {resync, corrupt, invalid})。
 // 计数为节点级累计,不提供重置接口。
 var (

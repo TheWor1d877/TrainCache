@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// 本文件是测试专用 ring 写端(模拟 sidecar,设计《数据格式》 / decisionsD22 写序):
+// 本文件是测试专用 ring 写端(模拟 sidecar,设计《数据格式》 / decisionsD29 写序):
 // 写头 / 写槽 / 推 commit(先整槽后头 write_seq)。生产代码不引用本文件。
 
 // buildRingHeader 构造 64B 头(默认 magic/version/几何合法;坏头用例再逐字段破坏)。
@@ -46,7 +46,7 @@ type ringWriter struct {
 }
 
 // newRingWriter 创建 ring 文件并写入初始头(gen、write_seq=0、几何),文件按
-// D22 写端策略 ftruncate 到 64+slot_size(只增不缩的起点)。
+// D29 写端策略 ftruncate 到 64+slot_size(只增不缩的起点)。
 func newRingWriter(t *testing.T, path string, gen int64, slotSize, slotCount int32) *ringWriter {
 	t.Helper()
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_TRUNC, 0o644)

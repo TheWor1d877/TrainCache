@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestBlockKey 锁定 D25 源站键布局:<dataset>/blocks/<path>#<chunk>(逐字节)。
+// TestBlockKey 锁定 D18 源站键布局:<dataset>/blocks/<path>#<chunk>(逐字节)。
 func TestBlockKey(t *testing.T) {
 	cases := []struct {
 		name    string

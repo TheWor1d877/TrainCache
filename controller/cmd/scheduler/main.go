@@ -117,7 +117,7 @@ func run(ctx context.Context) error {
 }
 
 // startDebugServer 挂载 /debug/loglevel。DebugAddr 为空时不监听;监听失败只记
-// Error,不影响调度器本体(见 docs/8.1 §7)。
+// Error,不影响调度器本体(见 docs/logging.md 的动态级别端点一节)。
 func startDebugServer(ctx context.Context, cfg *config.Config, log *slog.Logger) {
 	go corelog.ServeLevel(ctx, cfg.DebugAddr, component, log)
 }

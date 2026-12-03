@@ -1,6 +1,6 @@
 package svc
 
-// errclass.go:把 svc 日志里出现的错误映射到 err_class 枚举(docs/8.1 §3.1)。
+// errclass.go:把 svc 日志里出现的错误映射到 err_class 枚举(docs/logging.md 的公共字段契约一节.1)。
 // 这里只做分类,不改错误处理;调用点在 err 旁补 err_class,聚合与告警按类统计。
 
 import (

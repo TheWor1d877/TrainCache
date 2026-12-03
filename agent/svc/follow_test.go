@@ -1,7 +1,7 @@
 package svc
 
-// follow_test.go:R1(设计《快照与回收》)快照跟随接线测试:周期内切换、失败保持旧映射并计
-// error、同一 dataset 只启动一个 Follow;R4 条件写探测与 R3 跳过指标。
+// follow_test.go:D45(设计《快照与回收》)快照跟随接线测试:周期内切换、失败保持旧映射并计
+// error、同一 dataset 只启动一个 Follow;D40 条件写探测与 D39 跳过指标。
 
 import (
 	"context"
@@ -159,7 +159,7 @@ func TestFollowFailureKeepsOldMappingAndCountsError(t *testing.T) {
 }
 
 // TestFollowSnapshotLogsPaired:同一 dataset 上快照切换成功打 Info、加载失败打 Warn,
-// 两条都带 dataset 与 result,成功那条另带切到的快照(8.1 §4.2 策略/快照刷新)。
+// 两条都带 dataset 与 result,成功那条另带切到的快照(logging.md 的汇总行一节 策略/快照刷新)。
 func TestFollowSnapshotLogsPaired(t *testing.T) {
 	const interval = 20 * time.Millisecond
 	old := slog.Default()

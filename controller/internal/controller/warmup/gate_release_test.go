@@ -59,7 +59,7 @@ func doneResponse(generation uint64, bitmap []byte) progressResponse {
 
 // TestReleasePodPatchFailureKeepsGateAndAnnotation asserts the per-Pod atomic
 // patch: when the Pod patch fails, the gate stays and no score annotation is
-// written, so the Scheduler never sees half a release (D49).
+// written, so the Scheduler never sees half a release (D99).
 func TestReleasePodPatchFailureKeepsGateAndAnnotation(t *testing.T) {
 	task := fixtureTask(1, 2, [][]int32{{0, 1}})
 	ds := fixtureDataSet(2, singleShardLayout(2), []string{"n1"})

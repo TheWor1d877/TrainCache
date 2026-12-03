@@ -6,7 +6,7 @@ package svc
 //   - 索引线(③):本文件 measureLoadPrefixes —— 包住 agent 侧唯一真实发起 Catalog 刷新的
 //     调用点(ForOrder 的 LoadPrefixes);
 //   - 延迟线(⑥):埋点在各 RPC 入口,见 server.go 的 observeRequest;
-//   - 订单到达 t_touch 刷新(设计《回收与磁盘淘汰》任务 4;D24 t_touch 三源之"新订单刷新"):本文件
+//   - 订单到达 t_touch 刷新(设计《回收与磁盘淘汰》任务 4;D30 t_touch 三源之"新订单刷新"):本文件
 //     SetOrderTouchHook/dispatchOrderTouch + wire.go onOrderTouch。
 //
 // 标签纪律沿用 metrics 打点 API 自身(DatasetLabel 归并、result 集合外忽略),本文件不
@@ -45,10 +45,10 @@ func (m *PrefetchManager) dispatchOrderTouch(dataset string, cat *index.Catalog,
 
 // measureLoadPrefixes 执行一次订单索引加载并打索引线指标(③):失败记一次
 // traincache_index_refresh_total{dataset,error};成功路径的 success 计数由 Catalog
-// OnSnapshotChange 统一计入(R1/7.1 §5.9:ForOrder 与 Follow 共用回调,避免重复计数),
+// OnSnapshotChange 统一计入(D45/7.1 §5.9:ForOrder 与 Follow 共用回调,避免重复计数),
 // 本函数追加 traincache_index_refresh_duration_seconds{dataset,success}(签名无 result,
 // 失败耗时不上报——避免以 result="success" 混入失败样本),并以 Catalog.ShardsLoaded()
-// (5.2 D30:当前生效快照的 Manifest 分片数)上报 traincache_index_shards_loaded{dataset}
+// (当前生效快照的 Manifest 分片数)上报 traincache_index_shards_loaded{dataset}
 // (family 调用点即在此;此前恒 0 为 M6 遗留)。失败路径不更新该 gauge:失败不动旧映射,
 // gauge 保持前次成功值(尚无成功加载则为注册初值 0),不被瞬时错误打成 0。
 // 打点不改变调用语义:LoadPrefixes 的错误原样返回,调用方行为不变。
@@ -60,7 +60,7 @@ func (m *PrefetchManager) measureLoadPrefixes(ctx context.Context, dataset strin
 	}
 	if err != nil {
 		// 成功路径的 index_refresh_total 由 Catalog 的 OnSnapshotChange 统一计入
-		// (R1:ForOrder 与 Follow 共用同一回调,避免同一轮加载重复计数);失败不切换、
+		// (D45:ForOrder 与 Follow 共用同一回调,避免同一轮加载重复计数);失败不切换、
 		// 无回调,故在此计 error。
 		m.m.IncIndexRefresh(dataset, metrics.ResultError)
 		return err

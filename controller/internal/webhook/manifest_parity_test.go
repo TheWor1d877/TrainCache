@@ -54,7 +54,7 @@ func TestManifestParity(t *testing.T) {
 			t.Fatalf("webhook %q objectSelector: manifest %v, generated %v", s.Name, s.ObjectSelector, g.ObjectSelector)
 		}
 		// matchLabels 与 matchExpressions 都要一致：checkpoint 那条只写
-		// matchExpressions Exists（D24），漏比它等于放着一份装不进集群的
+		// matchExpressions Exists（D66），漏比它等于放着一份装不进集群的
 		// 清单不管。
 		if !reflect.DeepEqual(s.ObjectSelector.MatchLabels, g.ObjectSelector.MatchLabels) {
 			t.Fatalf("webhook %q objectSelector matchLabels: manifest %v, generated %v",

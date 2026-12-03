@@ -1,6 +1,6 @@
 package objectstore
 
-// gateway_test.go：网关错误分类的契约用例（9.1 §4.4 / 9.3）。
+// gateway_test.go：网关错误分类的契约用例（8.1 §4.4 / 8.3）。
 // 全部用 httptest 假源站，不连真实 S3；minio-go 的 5xx 重试在 TestMain 降到 1 次，
 // 只影响本包测试耗时。
 
@@ -28,7 +28,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// 编译期断言：NewS3Store 的老签名仍然可用（9.1 §1.5）。
+// 编译期断言：NewS3Store 的老签名仍然可用（8.1 §1.5）。
 var _ func(endpoint, accessKey, secretKey, bucket string, secure bool) (*S3Store, error) = NewS3Store
 
 // fakeS3Server 启动一个假 S3 源站：HEAD（存在性探测）恒 200，GET 固定返回
@@ -62,7 +62,7 @@ func endpointOf(srv *httptest.Server) string {
 	return strings.TrimPrefix(strings.TrimPrefix(srv.URL, "http://"), "https://")
 }
 
-// newGatewayStore 构造带探针的网关 Store；固定 Region 避免 bucket location 请求（D17）。
+// newGatewayStore 构造带探针的网关 Store；固定 Region 避免 bucket location 请求（D13）。
 func newGatewayStore(t *testing.T, srv *httptest.Server) *S3Store {
 	t.Helper()
 	s, err := NewS3StoreWithOptions(endpointOf(srv), "ak", "sk", "traincache", false, Options{Region: "us-east-1"})

@@ -1,8 +1,8 @@
 package svc
 
-// stallattr.go:read_stall 实测归因(D47;M9 落地)。
+// stallattr.go:read_stall 实测归因(D35;M9 落地)。
 //
-// D47 冻结:仅 wait ≥100ms 入直方图(阈值可配);按 ts 关联窗口(默认前后各 2500ms):
+// D35 冻结:仅 wait ≥100ms 入直方图(阈值可配);按 ts 关联窗口(默认前后各 2500ms):
 //   - 本地存在且非当前窗口预取 → local_slow;
 //   - core fetch 在途 → origin_slow;
 //   - 未本地且未在途(pending 或未知)→ prefetch_lag;
@@ -20,13 +20,13 @@ import (
 )
 
 const (
-	// stallMinWaitMS 是 read_stall 入直方图的最小等待(D47/Q15:默认 100ms,可配)。
+	// stallMinWaitMS 是 read_stall 入直方图的最小等待(D35/Q15:默认 100ms,可配)。
 	stallMinWaitMS = int64(100)
 )
 
 // stallAttributor 是读等待归因器(依赖由 svc 现有能力提供)。
 type stallAttributor struct {
-	// minWaitMS 是入直方图的最小等待毫秒(D47/Q15:默认 100,可由 svc 配置注入)。
+	// minWaitMS 是入直方图的最小等待毫秒(D35/Q15:默认 100,可由 svc 配置注入)。
 	minWaitMS int64
 	// halfWindow 是 ts 关联的半窗口(C3:帧 ts 前后各 windowMS 内可关联)。
 	halfWindow time.Duration
@@ -40,7 +40,7 @@ type stallAttributor struct {
 	now func() time.Time
 }
 
-// newStallAttributor 构造归因器(参数可为 nil;阈值取 D47 默认 100ms,窗口取默认 5000ms)。
+// newStallAttributor 构造归因器(参数可为 nil;阈值取 D35 默认 100ms,窗口取默认 5000ms)。
 func newStallAttributor(
 	exists func(ref ordersource.ChunkRef) (dataset string, found bool),
 	inflight func(dataset string, ref ordersource.ChunkRef) bool,
@@ -51,7 +51,7 @@ func newStallAttributor(
 }
 
 // newStallAttributorWithThreshold 构造归因器并注入最小等待阈值与关联窗口
-// (D47/Q15、C3 可配;minWaitMS<=0 回退默认 100ms,windowMS<=0 回退默认 5000ms)。
+// (D35/Q15、C3 可配;minWaitMS<=0 回退默认 100ms,windowMS<=0 回退默认 5000ms)。
 func newStallAttributorWithThreshold(
 	exists func(ref ordersource.ChunkRef) (dataset string, found bool),
 	inflight func(dataset string, ref ordersource.ChunkRef) bool,
@@ -76,7 +76,7 @@ func newStallAttributorWithThreshold(
 }
 
 // Attribute 返回归因结果与是否记录。最小等待阈值过滤与 ts 关联窗口由本方法负责
-// (D47/C3;不在 hooksock dispatch 做)。wait < 阈值 → 不记录;ts 为零值(解析失败)或
+// (D35/C3;不在 hooksock dispatch 做)。wait < 阈值 → 不记录;ts 为零值(解析失败)或
 // |now-ts| > 窗口/2 → unknown 且记录。
 func (a *stallAttributor) Attribute(ref ordersource.ChunkRef, waitMS int64, ts time.Time) (cause string, record bool) {
 	minWaitMS := a.minWaitMS
@@ -141,7 +141,7 @@ func (a *Agent) stallLocalExists(ref ordersource.ChunkRef) (dataset string, foun
 	if a.CS == nil {
 		return ds, false
 	}
-	a.markSelfOpen(fp) // D49:stall 归因的本地存在性探测打开
+	a.markSelfOpen(fp) // D36:stall 归因的本地存在性探测打开
 	br, err := a.CS.Open(fp)
 	if err != nil {
 		return ds, false
@@ -175,7 +175,7 @@ func (a *Agent) stallCurrentWindow(dataset string, ref ordersource.ChunkRef) boo
 }
 
 // handleReadStall 是 HookHandlers.Stall 的 svc 接线:归因成功(record)后打点
-// traincache_read_stall_seconds{dataset,phase,cause}(D47)。
+// traincache_read_stall_seconds{dataset,phase,cause}(D35)。
 func (a *Agent) handleReadStall(ref ordersource.ChunkRef, waitMS int64, ts time.Time) {
 	if a.stall == nil {
 		return

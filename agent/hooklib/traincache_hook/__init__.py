@@ -1,4 +1,4 @@
-"""TrainCache DataLoader 适配器：发五帧钩子，按 8.1 §4.3 打日志。
+"""TrainCache DataLoader 适配器：发五帧钩子，按 logging.md 的 DataLoader 上下文契约一节 打日志。
 
 用法（torch Dataset）：
 

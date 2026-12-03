@@ -1,5 +1,5 @@
 // Package gate implements the three-condition WarmupTask gate from
-// docs/7.1-design.md《门控判定》《门控与放行》and docs/7.2 D15/D26. It is a pure package:
+// docs/7.1-design.md《门控判定》《门控与放行》and docs/7.2 D72/D78. It is a pure package:
 // it reads only its Input and returns a Decision. Rate/Gap/Slope are
 // observations for logging and the marginal-gain condition; condition ① is an
 // existential quantifier over the Pod's preheat node set and compares each
@@ -170,7 +170,7 @@ func Evaluate(in Input) Decision {
 
 // RequiredReady is floor(threshold*K), raised to 1 when threshold > 0 and the
 // floor is 0, and clamped to [0,K]. Threshold 0 yields 0 regardless of K
-// (docs/7.1-design.md《门控判定》, docs/7.2 D26).
+// (docs/7.1-design.md《门控判定》, docs/7.2 D78).
 func RequiredReady(threshold float64, k int32) int32 {
 	if k <= 0 || threshold <= 0 {
 		return 0

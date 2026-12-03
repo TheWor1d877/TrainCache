@@ -73,10 +73,10 @@ type HookHandlers struct {
 	StageSwitch func(stageID string, seed int64)
 	// Open 接收打开上报帧(open_report):接线层经索引解析为指纹后进入 collector。
 	Open func(ref ordersource.ChunkRef)
-	// Miss 接收读 miss 帧(read_miss;D44):reason ∈ {absent,corrupt};无法区分时按
+	// Miss 接收读 miss 帧(read_miss;D33):reason ∈ {absent,corrupt};无法区分时按
 	// absent 归一。接线层触发 Agent 侧异步补块。
 	Miss func(ref ordersource.ChunkRef, reason string)
-	// Stall 接收读等待帧(read_stall;D47):waitMS 为消费侧实测等待毫秒,ts 为 RFC3339Nano
+	// Stall 接收读等待帧(read_stall;D35):waitMS 为消费侧实测等待毫秒,ts 为 RFC3339Nano
 	// 上报时间(解析失败为零值)。阈值过滤与归因由接线层 stallattr 负责。
 	Stall func(ref ordersource.ChunkRef, waitMS int64, ts time.Time)
 }
@@ -270,7 +270,7 @@ func (s *HookSock) dispatch(line string) {
 	case "read_miss":
 		reason := f.Reason
 		if reason != "corrupt" {
-			reason = "absent" // D44:无法区分 absent/corrupt 时按 absent 上报
+			reason = "absent" // D33:无法区分 absent/corrupt 时按 absent 上报
 		}
 		if s.h.Miss != nil {
 			s.h.Miss(ref, reason)

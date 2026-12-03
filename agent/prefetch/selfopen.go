@@ -16,7 +16,7 @@ const (
 )
 
 // SelfOpenGuard 记录 Agent 自身最近打开过的本地块指纹,供 collector 的 inotify 兜底
-// 过滤(D49 self-open guard):Mark 后 TTL 内 SelfOpened 返回 true,过期自动失效。
+// 过滤(D36 self-open guard):Mark 后 TTL 内 SelfOpened 返回 true,过期自动失效。
 //
 // 并发安全;惰性清理(仅在 Mark 触发条目上限时清过期);零值/nil 安全——nil 接收者
 // Mark 为 no-op、SelfOpened 返回 false。TTL ≤0 的零值按 defaultSelfOpenTTL 处理。

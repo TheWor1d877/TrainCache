@@ -1,6 +1,6 @@
 package index
 
-// reader_gc_integration_test.go 是 R2/R3(design 6.1《快照与回收》)的永久回归:
+// reader_gc_integration_test.go 是 D38/D39(design 6.1《快照与回收》)的永久回归:
 // 用可注入时钟覆盖 GC 的三个时间窗——
 //  1. 固定保留窗口(RetainSnapshots 仅兜底):出窗快照默认可删;
 //  2. PreviousUntil 切换宽限窗:声明切到 S2 后 S1 只在宽限期内受保护;
@@ -83,11 +83,11 @@ func (f *rgcFixture) assertSnapshotGone(t *testing.T, dataset string, i int) {
 	}
 }
 
-// TestR2R3GCRetentionWindowAndActiveClaim:时间窗 1(固定保留窗口)+ 时间窗 2(SnapID)。
+// TestD38D39GCRetentionWindowAndActiveClaim:时间窗 1(固定保留窗口)+ 时间窗 2(SnapID)。
 // S1..S4 提交后 S1 出窗;无 claim 时 S1 的对象与块均可删,Declare(S1) 后 S1 的
 // manifest/分片受 Collector 保护、引用块受 LocalGC 活块集合保护,而其他出窗快照
 // (S2/S3)照常回收。
-func TestR2R3GCRetentionWindowAndActiveClaim(t *testing.T) {
+func TestD38D39GCRetentionWindowAndActiveClaim(t *testing.T) {
 	ctx := context.Background()
 	const dataset = "r2r3-window"
 	cfg := Config{RetainSnapshots: 1, MaxEntriesPerShard: 10, ReaderGrace: 30 * time.Second}
@@ -147,10 +147,10 @@ func TestR2R3GCRetentionWindowAndActiveClaim(t *testing.T) {
 	}
 }
 
-// TestR2R3GCPreviousClaimGraceWindow:时间窗 3(PreviousUntil)。
+// TestD38D39GCPreviousClaimGraceWindow:时间窗 3(PreviousUntil)。
 // 声明从 S1 切到 S2 后,S1 只在 Registry 宽限期内受保护;宽限期过后即使心跳
 // 仍让 claim 有效,PreviousSnapID 也不再保护 S1,而 S2 继续受保护。
-func TestR2R3GCPreviousClaimGraceWindow(t *testing.T) {
+func TestD38D39GCPreviousClaimGraceWindow(t *testing.T) {
 	ctx := context.Background()
 	const dataset = "r2r3-prev"
 	const registryGrace = 10 * time.Second
@@ -214,10 +214,10 @@ func TestR2R3GCPreviousClaimGraceWindow(t *testing.T) {
 	}
 }
 
-// TestR2R3GCReaderHeartbeatGraceWindow:时间窗 3 的读者死亡分支。
+// TestD38D39GCReaderHeartbeatGraceWindow:时间窗 3 的读者死亡分支。
 // 声明 S1 后不再心跳(模拟 Agent 崩溃);时钟前进超过 ReaderGrace 后 claim 整体忽略,
 // S1 重新成为出窗快照并被回收(对象与块)。
-func TestR2R3GCReaderHeartbeatGraceWindow(t *testing.T) {
+func TestD38D39GCReaderHeartbeatGraceWindow(t *testing.T) {
 	ctx := context.Background()
 	const dataset = "r2r3-dead"
 	cfg := Config{RetainSnapshots: 1, MaxEntriesPerShard: 10, ReaderGrace: 10 * time.Second}
@@ -266,11 +266,11 @@ func TestR2R3GCReaderHeartbeatGraceWindow(t *testing.T) {
 	}
 }
 
-// TestR2R3GCProtectedManifestMissing:protected 快照 manifest 缺失时调用
+// TestD38D39GCProtectedManifestMissing:protected 快照 manifest 缺失时调用
 // OnSweepSkip(dataset,"manifest_unavailable"),本轮该数据集一个对象都不删——
 // 无法知道它复用了哪些分片对象,继续删可能误删;S2/S3 的可删对象留给下一轮。
 // Collector 不碰本地块,全部块保留(块侧口径见 local_gc_test.go)。
-func TestR2R3GCProtectedManifestMissing(t *testing.T) {
+func TestD38D39GCProtectedManifestMissing(t *testing.T) {
 	ctx := context.Background()
 	const dataset = "r2r3-missing"
 	skipCalls := 0

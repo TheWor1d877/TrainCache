@@ -68,10 +68,10 @@ TrainCache 面向「数据要从远端拉、消费顺序能提前算出来、拉
 - 超过 `t_max` 仍未就绪，controller 移除 gate，Pod 走默认调度放行（[指标与决策](docs/4.3-bench-metrics-and-decisions.md)）。
 - scheduler 插件读 Pod 注释 `traincache.io/node-scores`，按全局位置衰减后的就绪度给候选节点打分，选分数最高的节点。
 - Pod 调度到节点后，agentd 按训练实际消费顺序预取后续块；epoch、shuffle、curriculum 切换事件到达时，按新顺序继续预取（`agent/ordersrc/`）。
-- 每次预热到候选节点的字节记入 `startup_warmup_bytes`，持续预取的字节记入 `sustained_prefetch_bytes`，同一格的所有组态共用这套口径（[指标与决策](docs/4.3-bench-metrics-and-decisions.md) §2）。
-- 配置 `gatewayEndpoint` 后，agentd 把块 GET 交给单副本网关。网关合并在途的重复请求；开启磁盘缓存后，错峰重复的块直接从网关盘返回。网关用自己的凭证重签 SigV4，并在到源站这一段终止 TLS（[9.x 网关](docs/9.1-design.md)）。
-- 带 `traincache.io/checkpoint` 标签的 Pod 在准入时注入异步 checkpoint sidecar。它在 Pod 卷与后端之间搬运 checkpoint 目录，流量不经过网关（[10.x checkpoint](docs/10.1-design.md)）。
-- `traintrace` 是只读 eBPF 二进制，按 cgroup 与进程记录块 I/O 延迟、major fault 与无效预读，每轮写出结构化指标文件（[11.x eBPF](docs/11.0-eBPF-observability-tools.md)）。
+- 每次预热到候选节点的字节记入 `startup_warmup_bytes`，持续预取的字节记入 `sustained_prefetch_bytes`，同一格的所有组态共用这套口径（[指标与决策](docs/4.3-bench-metrics-and-decisions.md) §5）。
+- 配置 `gatewayEndpoint` 后，agentd 把块 GET 交给单副本网关。网关合并在途的重复请求；开启磁盘缓存后，错峰重复的块直接从网关盘返回。网关用自己的凭证重签 SigV4，并在到源站这一段终止 TLS（[8.x 网关](docs/8.1-design.md)）。
+- 带 `traincache.io/checkpoint` 标签的 Pod 在准入时注入异步 checkpoint sidecar。它在 Pod 卷与后端之间搬运 checkpoint 目录，流量不经过网关（[9.x checkpoint](docs/9.1-design.md)）。
+- `traintrace` 是只读 eBPF 二进制，按 cgroup 与进程记录块 I/O 延迟、major fault 与无效预读，每轮写出结构化指标文件（[10.x eBPF](docs/10.0-eBPF-observability-tools.md)）。
 
 ## 快速开始
 
@@ -110,7 +110,7 @@ helm install traincache ./chart/traincache -n traincache --create-namespace \
 
 chart 的前置动作与全部 values 见 [chart/traincache/README.md](chart/traincache/README.md)。
 
-**3. 桶与凭据。** `DataSet.spec` 写 `endpoint`（不带 scheme）、`bucket`、`secretRef`；Secret 的字段是 `accessKey` 与 `secretKey`，与 DataSet 同 namespace。桶的接入方式见[云对象存储部署指南](docs/0-cloud-object-storage-deployment.md)。
+**3. 桶与凭据。** `DataSet.spec` 写 `endpoint`（不带 scheme）、`bucket`、`secretRef`；Secret 的字段是 `accessKey` 与 `secretKey`，与 DataSet 同 namespace。桶的接入方式见[参数配置](docs/PARAMETER-CONFIGURATION.md)。
 
 **4. 控制面验证。**
 
@@ -177,7 +177,7 @@ TrainCache v0.9.3 的基准测试在 kind 集群上覆盖 11 个实验族：145 
 
 控制面下发预热任务、门控释放与节点打分，不进入数据路径。agentd 常驻每个节点，把块写到节点本地盘；训练 Pod 以 hostPath 只读挂载该目录，读取不经过 agentd。读侧信号由 DataLoader 钩子与 inotify 旁路采集。
 
-块的来源有两种。`gatewayEndpoint` 为空时 agentd 直连对象存储；配置后 agentd 把块 GET 交给网关，网关把重复请求合并成一次回源。网关是单副本 Deployment，默认监听 `:9413`，契约与取舍见 [9.1 design](docs/9.1-design.md)。
+块的来源有两种。`gatewayEndpoint` 为空时 agentd 直连对象存储；配置后 agentd 把块 GET 交给网关，网关把重复请求合并成一次回源。网关是单副本 Deployment，默认监听 `:9413`，契约与取舍见 [8.1 design](docs/8.1-design.md)。
 
 ## 上游关系
 
@@ -200,7 +200,6 @@ make e2e              # kind 集群中的六项断言
 
 | 文档 | 内容 |
 |---|---|
-| [0 云对象存储部署](docs/0-cloud-object-storage-deployment.md) | S3 兼容桶的接入与凭据配置 |
 | [1 TrainCache 介绍与背景](docs/1-introduction-and-background.md) | 问题定义、外部事实、与 Fluid/JuiceFS 的定位差异 |
 | [2 TrainCache 三层架构](docs/2-three-layer-architecture.md) | 控制面、节点面、数据源的分工与数据面约定 |
 | [3 现勘报告](docs/3-field-survey.md) | Fluid/JuiceFS 的机制现勘与缺口证据 |
@@ -211,10 +210,11 @@ make e2e              # kind 集群中的六项断言
 | [5.x 缓存核心库](docs/5.1-design.md) | 设计要求、计划、决策与测试 |
 | [6.x Agent 服务化](docs/6.1-design.md) | 节点面的接口与决策 |
 | [7.x Controller 与 Scheduler](docs/7.1-design.md) | 控制面的接口与决策 |
-| [8.x 日志与监控](docs/8.1-design.md) | 指标、日志契约与使用说明 |
-| [9.x 合并回源网关](docs/9.1-design.md) | 网关的接口契约、决策与测试 |
-| [10.x checkpoint sidecar](docs/10.1-design.md) | 注入、保存与恢复流程、后端插件 |
-| [11.x eBPF 观测](docs/11.0-eBPF-observability-tools.md) | traintrace 探针、指标契约与 bench 集成 |
+| [8.x 合并回源网关](docs/8.1-design.md) | 网关的接口契约、决策与测试 |
+| [9.x checkpoint sidecar](docs/9.1-design.md) | 注入、保存与恢复流程、后端插件 |
+| [10.x eBPF 观测](docs/10.0-eBPF-observability-tools.md) | traintrace 探针、指标契约与 bench 集成 |
+| [日志](docs/logging.md) | 日志字段、级别、采样、脱敏与使用方式 |
+| [指标](docs/metrics.md) | 指标族、命名、标签与使用方式 |
 | [CLI 接口](docs/CLI-INTERFACE.md) | 命令集、参数与退出码 |
 | [参数配置](docs/PARAMETER-CONFIGURATION.md) | DataSet、WarmupTask 与各组件的参数 |
 | [发布约束](docs/RELEASE-CONSTRAINTS.md) | 版本、镜像、发布物与 CI 口径 |

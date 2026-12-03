@@ -19,7 +19,7 @@ import (
 )
 
 // 本文件是 OrderDiscovery 的集成测试:测试内自带小写端 helper 落 ring 文件
-// (布局与写序按设计《数据格式》 / decisionsD22 冻结,只读测试自建内容)。
+// (布局与写序按设计《数据格式》 / decisionsD29 冻结,只读测试自建内容)。
 
 // ring 布局常量(设计《数据格式》;与 ordersource 读端一致,测试内独立字面量)。
 const (

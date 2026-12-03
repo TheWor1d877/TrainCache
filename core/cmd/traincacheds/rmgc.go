@@ -21,7 +21,7 @@ func (c *cli) apply() bool {
 // executeRm 处理 rm <ds> (--path p[,p...] | --prefix p/) [--dry-run] [--yes]。
 //
 // 删除只走 Writer.CommitChanges：读 CURRENT 展开目标条目，把"这次不带它"做成新快照。
-// core 的 Delete 保持精确 (path, chunk) 粒度，--prefix 的展开在 CLI 侧完成（D33）。
+// core 的 Delete 保持精确 (path, chunk) 粒度，--prefix 的展开在 CLI 侧完成（D24）。
 func (c *cli) executeRm(rest []string) int {
 	if len(rest) != 1 {
 		reportError(c.stderr, fmt.Errorf("rm needs exactly one dataset name, got %d argument(s)", len(rest)))

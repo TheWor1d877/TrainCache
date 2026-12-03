@@ -24,7 +24,7 @@ const (
 	quietWindow = 150 * time.Millisecond // 负断言观察窗
 )
 
-// baseTime 是测试时钟零点(确定性时间;D24 示例 last_access 同量级)。
+// baseTime 是测试时钟零点(确定性时间;D30 示例 last_access 同量级)。
 var baseTime = time.Unix(1763000000, 0)
 
 // testFP 构造确定性指纹(16 字节同值)。

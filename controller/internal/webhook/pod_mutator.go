@@ -1,6 +1,6 @@
 // Package webhook implements the TrainCache Pod mutating admission handler.
 // It injects the scheduling gate and WarmupTask binding annotations defined by
-// docs/7.1-design.md《Webhook 注入》(docs/7.2 D8-D10). It never rejects a Pod.
+// docs/7.1-design.md《Webhook 注入》(docs/7.2 D66-D68). It never rejects a Pod.
 package webhook
 
 import (

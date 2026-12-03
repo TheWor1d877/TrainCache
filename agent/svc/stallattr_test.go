@@ -8,7 +8,7 @@ import (
 	"traincache/agent/ordersource"
 )
 
-// stallattr_test.go:M9/D47 read_stall 归因(100ms 阈值、可配关联窗口、四类 cause)。
+// stallattr_test.go:M9/D35 read_stall 归因(100ms 阈值、可配关联窗口、四类 cause)。
 
 // fixedStallNow 构造固定时间源。
 func fixedStallNow(at time.Time) func() time.Time { return func() time.Time { return at } }
@@ -40,7 +40,7 @@ func TestStallThreshold(t *testing.T) {
 }
 
 // TestStallThresholdConfigurable:自定义阈值 50ms 时 60ms 记录、40ms 不记录
-// (D47/Q15:100ms 仅为默认值,装配期可注入)。
+// (D35/Q15:100ms 仅为默认值,装配期可注入)。
 func TestStallThresholdConfigurable(t *testing.T) {
 	a := newStallAttributorWithThreshold(
 		func(ordersource.ChunkRef) (string, bool) { return "ds", false },
@@ -126,7 +126,7 @@ func TestStallCorrelationWindowConfigurable(t *testing.T) {
 	}
 }
 
-// TestStallCauses:四类归因按 D47 优先级。
+// TestStallCauses:四类归因按 D35 优先级。
 func TestStallCauses(t *testing.T) {
 	cases := []struct {
 		name    string

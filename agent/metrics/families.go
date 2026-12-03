@@ -38,7 +38,7 @@ const (
 	// ⑤ 磁盘淘汰线。
 	evictBlocksName           = "traincache_evict_blocks_total"
 	evictProtectedSkippedName = "traincache_evict_protected_skipped_total"
-	// capacityBytesName 是字节累计 gauge(设计《回收与磁盘淘汰》D58;source∈{disk,bytes})。
+	// capacityBytesName 是字节累计 gauge(设计《回收与磁盘淘汰》D43;source∈{disk,bytes})。
 	capacityBytesName = "traincache_cache_capacity_bytes_total"
 	// ⑥ 延迟线(stage_switch_eta_seconds 已由 M3 注册)。
 	requestDurationName = "traincache_request_duration_seconds"
@@ -61,16 +61,16 @@ const (
 	prefetchLeadBlocksName       = "traincache_prefetch_lead_blocks"
 	consumptionAdvanceName       = "traincache_consumption_advance_total"
 	fetchBandwidthLimitBytesName = "traincache_fetch_bandwidth_limit_bytes"
-	// R3/R4(设计《快照与回收》)。
+	// D39/D40(设计《快照与回收》)。
 	indexSweepSkippedName                    = "traincache_index_sweep_skipped_total"
 	objectstoreConditionalWriteSupportedName = "traincache_objectstore_conditional_write_supported"
-	// D63 订单通道(设计《订单通道降级》)。
+	// D48 订单通道(设计《订单通道降级》)。
 	ordersourceStatesName = "traincache_agent_ordersources"
 	ordersourceEndedName  = "traincache_agent_ordersource_ended_total"
 	ordersDroppedName     = "traincache_orders_dropped_total"
 )
 
-// 网关线新增 family 名(9.1 design §7.4;逐字冻结):源模式 gauge 与降级计数 counter。
+// 网关线新增 family 名(8.1 design §7.4;逐字冻结):源模式 gauge 与降级计数 counter。
 const (
 	// sourceModeName 取值 0=直连、1=网关(构造时预置 0)。
 	sourceModeName = "traincache_source_mode"
@@ -78,7 +78,7 @@ const (
 	gatewayFallbackName = "traincache_gateway_fallback_total"
 )
 
-// 网关降级 reason 词汇表(9.1 §7.4;编译期固定,集合外忽略该次打点)。
+// 网关降级 reason 词汇表(8.1 §7.4;编译期固定,集合外忽略该次打点)。
 const (
 	GatewayReasonUnavailable = "unavailable"
 	GatewayReasonTimeout     = "timeout"
@@ -92,7 +92,7 @@ var gatewayReasons = [...]string{
 	GatewayReasonTransport,
 }
 
-// 订单通道标签词汇表(D63/设计《订单通道降级》;编译期固定,集合外忽略)。
+// 订单通道标签词汇表(D48/设计《订单通道降级》;编译期固定,集合外忽略)。
 const (
 	OrderSourceDiscovered = "discovered"
 	OrderSourceHealthy    = "healthy"
@@ -118,7 +118,7 @@ const (
 	sweepReasonOther          = "other"
 )
 
-// phase / source / cause / reason / priority 标签词汇表(D44/D47;编译期固定)。
+// phase / source / cause / reason / priority 标签词汇表(D33/D35;编译期固定)。
 const (
 	PhaseStartup = "startup"
 	PhaseSteady  = "steady"
@@ -161,7 +161,7 @@ const otherDatasetLabel = "other"
 //     固定写入 ResultSuccess);
 //   - ResultRefetched:仅 cache_misses_total(设计《启动与重启重扫描》:坏块修复重下成功计 result="refetched");
 //   - ResultNormal / ResultDanger:仅磁盘淘汰线,取值是触发线而非结果(设计《指标清单》 "result(normal/danger)";
-//     D24:normal=利用率超 k 触发,k danger=危险线超 M 激进淘汰)。
+//     D30:normal=利用率超 k 触发,k danger=危险线超 M 激进淘汰)。
 const (
 	ResultSuccess   = "success"
 	ResultError     = "error"
@@ -194,7 +194,7 @@ func validPolicy(policy string) bool {
 	return false
 }
 
-// capacitySource 是 capacity_bytes gauge 的 source 标签取值(设计《回收与磁盘淘汰》D58;编译期固定)。
+// capacitySource 是 capacity_bytes gauge 的 source 标签取值(设计《回收与磁盘淘汰》D43;编译期固定)。
 const (
 	CapacitySourceDisk  = "disk"
 	CapacitySourceBytes = "bytes"
@@ -293,11 +293,11 @@ func (r *Registry) initSevenLine() {
 	}, []string{"dataset", "result"})
 	r.evictBlocks = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: evictBlocksName,
-		Help: "磁盘淘汰删除的本地副本块数(result=normal|danger,取触发线;decisions D24)",
+		Help: "磁盘淘汰删除的本地副本块数(result=normal|danger,取触发线;decisions D30)",
 	}, []string{"dataset", "result"})
 	r.evictProtectedSkipped = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: evictProtectedSkippedName,
-		Help: "受保护(cursor+lookahead)跳过淘汰的块数(result=normal|danger,取触发线;D24)",
+		Help: "受保护(cursor+lookahead)跳过淘汰的块数(result=normal|danger,取触发线;D30)",
 	}, []string{"dataset", "result"})
 	r.requestDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    requestDurationName,
@@ -322,11 +322,11 @@ func (r *Registry) initSevenLine() {
 	}, []string{"dataset"})
 	r.diskUsageRatio = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: diskUsageRatioName,
-		Help: "缓存盘利用率 0..1(decisions D24 淘汰触发线的输入)",
+		Help: "缓存盘利用率 0..1(decisions D30 淘汰触发线的输入)",
 	}, []string{"dataset"})
 	r.capacityBytes = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: capacityBytesName,
-		Help: "缓存字节累计(§14 D58;source=disk 为磁盘已用、source=bytes 为字节累计)",
+		Help: "缓存字节累计(§14 D43;source=disk 为磁盘已用、source=bytes 为字节累计)",
 	}, []string{"source"})
 
 	r.reg.MustRegister(
@@ -541,7 +541,7 @@ func (r *Registry) AddGCObjectsRemoved(dataset string, n int64) {
 // —— ⑤ 磁盘淘汰线 ——
 
 // IncEvictBlocks 累加一次磁盘淘汰删除的本地副本块数:traincache_evict_blocks_total{dataset,
-// result},result∈{normal,danger} 取触发线(D24:normal=利用率超 k 触发,danger=危险线超 M);
+// result},result∈{normal,danger} 取触发线(D30:normal=利用率超 k 触发,danger=危险线超 M);
 // 集合外忽略;n<=0 忽略。
 func (r *Registry) IncEvictBlocks(dataset, result string, n int64) {
 	if !validEvictTrigger(result) || n <= 0 {
@@ -585,7 +585,7 @@ func (r *Registry) SetAgentDegraded(v float64) {
 	r.agentDegraded.WithLabelValues(r.node).Set(v)
 }
 
-// SetOrdersourceStates 设置订单通道各状态的路数(D63/设计《订单通道降级》;负数按 0 处理)。
+// SetOrdersourceStates 设置订单通道各状态的路数(D48/设计《订单通道降级》;负数按 0 处理)。
 func (r *Registry) SetOrdersourceStates(discovered, healthy, stalled int) {
 	if discovered < 0 {
 		discovered = 0
@@ -601,7 +601,7 @@ func (r *Registry) SetOrdersourceStates(discovered, healthy, stalled int) {
 	r.ordersourceStates.WithLabelValues(r.node, OrderSourceStalled).Set(float64(stalled))
 }
 
-// IncOrdersourceEnded 记一次订单源回收(D63;reason∈{missing_ttl,stale_file},集合外忽略)。
+// IncOrdersourceEnded 记一次订单源回收(D48;reason∈{missing_ttl,stale_file},集合外忽略)。
 func (r *Registry) IncOrdersourceEnded(reason string) {
 	for _, v := range orderEndedLabels {
 		if v == reason {
@@ -611,7 +611,7 @@ func (r *Registry) IncOrdersourceEnded(reason string) {
 	}
 }
 
-// SyncOrdersDropped 把 ordersource 包级累计丢单数以绝对值同步到 counter(D63;svc 每 tick
+// SyncOrdersDropped 把 ordersource 包级累计丢单数以绝对值同步到 counter(D48;svc 每 tick
 // 调用):内部记录上次同步值,按正增量 Add,重复同步同一值幂等。
 func (r *Registry) SyncOrdersDropped(resync, corrupt, invalid int64) {
 	r.mu.Lock()
@@ -645,13 +645,13 @@ func (r *Registry) SetQuarantined(dataset string, n int64) {
 	r.quarantined.WithLabelValues(r.DatasetLabel(dataset)).Set(float64(n))
 }
 
-// SetDiskUsageRatio 设置缓存盘利用率 0..1(traincache_disk_usage_ratio{dataset};D24 触发线
+// SetDiskUsageRatio 设置缓存盘利用率 0..1(traincache_disk_usage_ratio{dataset};D30 触发线
 // 与危险线的输入)。
 func (r *Registry) SetDiskUsageRatio(dataset string, v float64) {
 	r.diskUsageRatio.WithLabelValues(r.DatasetLabel(dataset)).Set(v)
 }
 
-// SetCapacityBytes 设置字节累计 gauge(traincache_cache_capacity_bytes_total{source};设计《回收与磁盘淘汰》D58;
+// SetCapacityBytes 设置字节累计 gauge(traincache_cache_capacity_bytes_total{source};设计《回收与磁盘淘汰》D43;
 // source∈{disk,bytes};集合外忽略)。
 func (r *Registry) SetCapacityBytes(source string, n int64) {
 	if source != CapacitySourceDisk && source != CapacitySourceBytes {
@@ -692,48 +692,48 @@ func validEndpoint(endpoint string) bool {
 	return false
 }
 
-// —— M8/D44 与 M9~ 新增 family 的构造、注册与预置 ——
+// —— M8/D33 与 M9~ 新增 family 的构造、注册与预置 ——
 
-// initHooksAndEvidence 构造并注册读 miss 线(D44)与 M9 的 8 个 family(~),
+// initHooksAndEvidence 构造并注册读 miss 线(D33)与 M9 的 8 个 family(~),
 // 并预置最小子指标使 family 自启动即在 /metrics 可见。
 func (r *Registry) initHooksAndEvidence() {
 	r.hookReadMiss = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: hookReadMissName,
-		Help: "读 miss 上报次数(reason=absent|corrupt;D44;不带 dataset)",
+		Help: "读 miss 上报次数(reason=absent|corrupt;D33;不带 dataset)",
 	}, []string{"reason"})
 	r.prefetchHitRatio = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: prefetchHitRatioName,
-		Help: "预取命中率(最近 100 个消费样本中消费时已就绪的比例;D46)",
+		Help: "预取命中率(最近 100 个消费样本中消费时已就绪的比例;D63)",
 	}, []string{"dataset"})
 	r.readStall = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    readStallName,
-		Help:    "实测消费读等待秒数(dataset,phase,cause;仅 ≥100ms;D47)",
+		Help:    "实测消费读等待秒数(dataset,phase,cause;仅 ≥100ms;D35)",
 		Buckets: readStallBuckets,
 	}, []string{"dataset", "phase", "cause"})
 	r.fetchSingleflight = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: fetchSingleflightMergedName,
-		Help: "同 key 在途时被合并的 fetch 调用次数(D48)",
+		Help: "同 key 在途时被合并的 fetch 调用次数(D63)",
 	}, []string{"dataset"})
 	r.repairQueueDepth = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: repairQueueDepthName,
-		Help: "坏块修复队列当前长度(D48)",
+		Help: "坏块修复队列当前长度(D63)",
 	}, []string{"dataset"})
 	r.prefetchTaskDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    prefetchTaskDurationName,
-		Help:    "预取任务从入队到终态的耗时秒数(priority=P0..P3;D48)",
+		Help:    "预取任务从入队到终态的耗时秒数(priority=P0..P3;D63)",
 		Buckets: prefetchTaskDurationBuckets,
 	}, []string{"dataset", "priority"})
 	r.prefetchLeadBlocks = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: prefetchLeadBlocksName,
-		Help: "预取前沿 − 消费游标块数(负值表示消费领先;D48)",
+		Help: "预取前沿 − 消费游标块数(负值表示消费领先;D63)",
 	}, []string{"dataset"})
 	r.consumptionAdvance = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: consumptionAdvanceName,
-		Help: "消费推进事件次数(source=hook|inotify;D48)",
+		Help: "消费推进事件次数(source=hook|inotify;D63)",
 	}, []string{"dataset", "source"})
 	r.fetchBandwidthLimit = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: fetchBandwidthLimitBytesName,
-		Help: "配置的回源字节信号量上限(D48)",
+		Help: "配置的回源字节信号量上限(D63)",
 	}, []string{"dataset"})
 	r.indexSweepSkipped = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: indexSweepSkippedName,
@@ -771,16 +771,16 @@ func (r *Registry) initHooksAndEvidence() {
 	r.objectstoreConditionalWriteSupported.Set(0)
 }
 
-// initGateway 构造并注册网关线两个 family(9.1 §7.4):source_mode 预置 0(直连),
+// initGateway 构造并注册网关线两个 family(8.1 §7.4):source_mode 预置 0(直连),
 // gateway_fallback_total 预置三个 reason 子指标为 0(family 自启动即在 /metrics 可见)。
 func (r *Registry) initGateway() {
 	r.sourceMode = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: sourceModeName,
-		Help: "块 GET 的源模式(0=直连,1=网关;9.1 design §7.4)",
+		Help: "块 GET 的源模式(0=直连,1=网关;8.1 design §7.4)",
 	})
 	r.gatewayFallback = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: gatewayFallbackName,
-		Help: "网关降级到直连的累计次数(reason=unavailable|timeout|transport;9.1 design §7.4)",
+		Help: "网关降级到直连的累计次数(reason=unavailable|timeout|transport;8.1 design §7.4)",
 	}, []string{"reason"})
 
 	r.reg.MustRegister(r.sourceMode, r.gatewayFallback)
@@ -791,7 +791,7 @@ func (r *Registry) initGateway() {
 	}
 }
 
-// ObserveHookReadMiss 记一次读 miss:traincache_hook_read_miss_total{reason}(D44;
+// ObserveHookReadMiss 记一次读 miss:traincache_hook_read_miss_total{reason}(D33;
 // reason∈{absent,corrupt},不带 dataset)。集合外忽略该次打点。
 func (r *Registry) ObserveHookReadMiss(reason string) {
 	if reason != ReasonAbsent && reason != ReasonCorrupt {
@@ -804,7 +804,7 @@ func (r *Registry) ObserveHookReadMiss(reason string) {
 func (r *Registry) HookReadMiss() *prometheus.CounterVec { return r.hookReadMiss }
 
 // ObserveReadStall 记录一次实测读等待:traincache_read_stall_seconds{dataset,phase,cause}
-// (D47;仅应记录 ≥100ms 的等待,阈值过滤由接线层 stallattr 负责)。标签集合外忽略。
+// (D35;仅应记录 ≥100ms 的等待,阈值过滤由接线层 stallattr 负责)。标签集合外忽略。
 func (r *Registry) ObserveReadStall(dataset, phase, cause string, seconds float64) {
 	if !validPhase(phase) || !validCause(cause) || seconds < 0 {
 		return
@@ -975,9 +975,9 @@ func (r *Registry) DiskUsageRatio() *prometheus.GaugeVec { return r.diskUsageRat
 // CapacityBytes 返回字节累计 gauge(测试访问器)。
 func (r *Registry) CapacityBytes() *prometheus.GaugeVec { return r.capacityBytes }
 
-// —— 网关线(9.1 §7.4)——
+// —— 网关线(8.1 §7.4)——
 
-// SetSourceMode 设置 traincache_source_mode(0=直连、1=网关;9.1 §7.4):只接受 0 与 1,
+// SetSourceMode 设置 traincache_source_mode(0=直连、1=网关;8.1 §7.4):只接受 0 与 1,
 // 其他取值忽略该次调用(标签/取值编译期固定,与集合外取值忽略同风格)。
 func (r *Registry) SetSourceMode(mode int) {
 	if mode != 0 && mode != 1 {

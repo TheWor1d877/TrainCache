@@ -74,7 +74,7 @@ func TestCRDShapeAndValidation(t *testing.T) {
 		t.Errorf("WarmupTask CRD has no score.cutoff")
 	}
 
-	// preheatFanout defaults to 2 (D42) and rejects zero/negative values.
+	// preheatFanout defaults to 2 (D92) and rejects zero/negative values.
 	fanout := regexp.MustCompile(`(?s)preheatFanout:\n\s+default: 2\n.*?\n\s+minimum: 1\n`)
 	if !fanout.MatchString(warmups) {
 		t.Errorf("WarmupTask CRD preheatFanout is missing default: 2 and minimum: 1")
@@ -105,7 +105,7 @@ func TestCRDShapeAndValidation(t *testing.T) {
 	}
 
 	// PodDetail constraints: the consume list is a list of shard names, K is
-	// optional with minimum 0 (0 means auto, D43), and index stays required.
+	// optional with minimum 0 (0 means auto, D93), and index stays required.
 	if !regexp.MustCompile(`(?m)^\s+initialConsumeFiles:$`).MatchString(warmups) {
 		t.Errorf("PodDetail.initialConsumeFiles is missing")
 	}

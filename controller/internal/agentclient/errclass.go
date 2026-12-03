@@ -1,6 +1,6 @@
 package agentclient
 
-// errclass.go:把 Agent RPC 错误映射到日志 err_class 枚举(docs/8.1 §3.1)。
+// errclass.go:把 Agent RPC 错误映射到日志 err_class 枚举(docs/logging.md 的公共字段契约一节.1)。
 // 分类只用于日志属性,不参与重试或状态决策。
 
 import (

@@ -17,10 +17,10 @@ import (
 )
 
 // ringSuffix 是 sidecar ring 文件名后缀:文件 <pod-uid>.ring(设计《数据格式》;
-// 发现口径 = svc 目录轮询,decisions D22)。
+// 发现口径 = svc 目录轮询,decisions D29)。
 const ringSuffix = ".ring"
 
-// scanInterval 是发现目录轮询周期(D22:svc 1s 扫 *.ring,新文件构造 Reader)。
+// scanInterval 是发现目录轮询周期(D29:svc 1s 扫 *.ring,新文件构造 Reader)。
 // 包内变量,白盒测试可改小。
 var scanInterval = time.Second
 
@@ -65,7 +65,7 @@ type sourceEntry struct {
 	datasetAt time.Time
 }
 
-// OrderDiscovery 是 ordersource 读端的装配层(D22):轮询 dir 发现 <pod-uid>.ring,
+// OrderDiscovery 是 ordersource 读端的装配层(D29):轮询 dir 发现 <pod-uid>.ring,
 // 为每个新文件构造 Reader 并把阶段切换转发给 onOrder;同时是订单通道状态的单写者
 // (设计《订单通道降级》):每拍按源算 discovered/healthy/stalled,end 满 5min 回收。
 // Run 阻塞,由 agentd 起 goroutine 运行。
@@ -174,7 +174,7 @@ func (d *OrderDiscovery) readerCount() int {
 	return len(d.readers)
 }
 
-// NewOrderDiscovery 构造发现器:dir = TRAINCACHE_ORDERS_DIR;m 收集指标(D63);
+// NewOrderDiscovery 构造发现器:dir = TRAINCACHE_ORDERS_DIR;m 收集指标(D48);
 // onOrder 默认由 Assemble 接 HandleOrder(日志行 + 预取接线);在转发 goroutine 内串行调用,
 // ctx = 发现循环 ctx(M3:预取 LoadPrefixes/OnStageSwitch 随发现循环取消)。
 func NewOrderDiscovery(dir string, m *metrics.Registry, onOrder func(ctx context.Context, podUID string, o ordersource.ConsumeOrder)) *OrderDiscovery {
@@ -188,8 +188,8 @@ func NewOrderDiscovery(dir string, m *metrics.Registry, onOrder func(ctx context
 	}
 }
 
-// Run 阻塞运行发现循环(D22):MkdirAll(失败只 warn,不致命)→ 立即 scan 一次 →
-// 每 scanInterval tick:scan + 以绝对值同步格式错误计数与丢单计数(D63);
+// Run 阻塞运行发现循环(D29):MkdirAll(失败只 warn,不致命)→ 立即 scan 一次 →
+// 每 scanInterval tick:scan + 以绝对值同步格式错误计数与丢单计数(D48);
 // 每 degradeTickInterval tick:聚合订单通道状态(设计《订单通道降级》);ctx 取消 → 回收全部 Reader、
 // 等转发 goroutine 退出 → 返回 ctx.Err()(agentd 视 context.Canceled 为正常停止)。
 func (d *OrderDiscovery) Run(ctx context.Context) error {
@@ -227,7 +227,7 @@ func (d *OrderDiscovery) Run(ctx context.Context) error {
 	}
 }
 
-// aggregate 执行一拍订单通道状态聚合(D63/设计《订单通道降级》;单写者,仅 Run goroutine 调用):
+// aggregate 执行一拍订单通道状态聚合(D48/设计《订单通道降级》;单写者,仅 Run goroutine 调用):
 // 按源算 discovered/healthy/stalled,消失满 orderEndedTTL 的源回收;写每源计数、
 // ended counter 与 agent_degraded(只在 all_stalled 为 1)。
 func (d *OrderDiscovery) aggregate() {
@@ -415,7 +415,7 @@ func (d *OrderDiscovery) scan() {
 
 // forward 把单个 ring 的阶段切换转发给 onOrder(每 Reader 一个 goroutine,随源 ctx 取消退出):
 // 先订阅,再补投 CurrentOrder 初始状态(约定 7:初始状态不重放,由 svc 补齐),
-// 之后循环转发事件;按 (generation, 载荷) 去重——新代际同内容订单重放一次(D63)。
+// 之后循环转发事件;按 (generation, 载荷) 去重——新代际同内容订单重放一次(D48)。
 //
 // 订单是提示不是命令:降级不拦截投递,stalled 期间照样安装新订单。
 func (d *OrderDiscovery) forward(ctx context.Context, podUID string, r *ordersource.Reader) {

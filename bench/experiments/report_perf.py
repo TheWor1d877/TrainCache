@@ -1209,7 +1209,7 @@ def fig_families(data):
                 series.append(_s(status, vals, color, "bar", stack="s",
                                  xAxisIndex=i, yAxisIndex=i))
         figs.append(fig("chaos-results", "混沌族：各故障注入场景的判定结果",
-                        "PASS/FAIL 按轮次计数，判定标准见 docs/4.7。",
+                        "PASS/FAIL 按轮次计数，判定标准见 docs/4.3-bench-metrics-and-decisions.md 的全体判据一节。",
                         _opt(title=titles, grid=grids, xAxis=xaxes, yAxis=yaxes,
                              series=series, legend=_legend()), h=320))
     return figs

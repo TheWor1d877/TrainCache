@@ -1,6 +1,6 @@
 package warmup
 
-// D44 regression coverage: the status patch that commits a gate decision
+// D94 regression coverage: the status patch that commits a gate decision
 // re-enqueues the task, and the duplicate pass can start from an informer copy
 // that still shows the pre-release status. isTerminal cannot see that, so the
 // in-process release memo must keep the pass from re-drawing the assignment,
@@ -194,7 +194,7 @@ func TestStaleDuplicatePassRedrawsWithoutReleaseMemo(t *testing.T) {
 		t.Fatal("stale duplicate pass issued no RPC; the fixture never reaches placement")
 	}
 	// The Pods are already ungated, so the re-drawn pass has nothing to patch:
-	// D49 freezes each Pod's annotation once its gate is removed.
+	// D99 freezes each Pod's annotation once its gate is removed.
 	if stale.objectWrites != 0 {
 		t.Fatalf("stale duplicate pass rewrote %d Node/Pod objects, want 0", stale.objectWrites)
 	}

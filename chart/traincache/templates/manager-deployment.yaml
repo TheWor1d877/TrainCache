@@ -46,7 +46,7 @@ spec:
                   name: traincache-config
                   key: controllerScoreTTL
             # K auto-default inputs, shared with the Agent through
-            # traincache-config (D43). Missing keys block Pod startup.
+            # traincache-config (D93). Missing keys block Pod startup.
             - name: TRAINCACHE_CACHE_CAPACITY_BYTES
               valueFrom:
                 configMapKeyRef:

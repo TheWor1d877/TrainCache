@@ -16,7 +16,7 @@ type TaskRef struct {
 }
 
 // ScoreAnnotationKey returns the configured Pod score annotation key, falling
-// back to the default. Controller and Scheduler must use the same key (D49).
+// back to the default. Controller and Scheduler must use the same key (D99).
 func ScoreAnnotationKey(configured string) string {
 	if configured == "" {
 		return scorefmt.DefaultAnnotation

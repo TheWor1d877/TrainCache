@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// DefaultMetricsPort 是 Agent /metrics HTTP 端口（agent 默认 :9411，见 agent/svc/config.go D5）。
+// DefaultMetricsPort 是 Agent /metrics HTTP 端口（agent 默认 :9411，见 agent/svc/config.go D65）。
 const DefaultMetricsPort = 9411
 
 // NodeMetrics 是 controller 从一个 Agent 上能读到的窄指标切片。

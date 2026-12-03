@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="700" viewBox="0 0 1480 700" role="img" aria-labelledby="title desc" font-family="'Noto Sans CJK SC','Inter',sans-serif">
+  <title id="title">Agent 服务架构总览</title>
+  <desc id="desc">训练侧提供共享内存的消费顺序与单向钩子帧；Agent 常驻进程把它们转成四级预取队列与预热任务，读写本地块存储，缺失块经合并回源网关取自源站对象存储；控制面下发预热任务、回读进度与节点状态，部署清单携带配置键。</desc>
+  <defs>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4F46E5"/></marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0D9488"/></marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#BE123C"/></marker>
+    <style>
+      text{font-synthesis:none;}
+      .zone{font-size:15px;font-weight:700;fill:#0F172A;}
+      .zone-sub{font-size:11.5px;font-weight:500;fill:#64748B;}
+      .card-title{font-size:14px;font-weight:700;fill:#0F172A;}
+      .card-body{font-size:11.5px;font-weight:500;fill:#64748B;}
+      .halo{fill:none;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round;}
+      .label{font-size:11.5px;font-weight:600;fill:#334155;}
+      .main{fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;}
+      .structure{fill:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;}
+      .side{fill:none;stroke:#BE123C;stroke-width:1;stroke-dasharray:5 4;stroke-linecap:round;stroke-linejoin:round;}
+    </style>
+  </defs>
+
+  <rect width="1480" height="700" fill="#FFFFFF"/>
+
+  <g id="zones">
+    <rect x="36" y="36" width="360" height="364" rx="13" fill="#EEF0FF" stroke="#C7D2FE" stroke-width="1.3"/>
+    <rect x="52" y="50" width="4" height="15" rx="2" fill="#4F46E5"/>
+    <text x="66" y="62" class="zone">① 训练侧信号</text>
+    <text x="66" y="80" class="zone-sub">训练侧的订单写端与 DataLoader 钩子</text>
+
+    <rect x="536" y="36" width="400" height="364" rx="13" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.3"/>
+    <rect x="552" y="50" width="4" height="15" rx="2" fill="#0D9488"/>
+    <text x="566" y="62" class="zone">② Agent 常驻进程</text>
+    <text x="566" y="80" class="zone-sub">每个缓存节点一个常驻进程</text>
+
+    <rect x="1056" y="36" width="388" height="364" rx="13" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1.3"/>
+    <rect x="1072" y="50" width="4" height="15" rx="2" fill="#0284C7"/>
+    <text x="1086" y="62" class="zone">③ 节点缓存与源站</text>
+    <text x="1086" y="80" class="zone-sub">本地块副本与合并回源读路径</text>
+
+    <rect x="36" y="450" width="1408" height="170" rx="13" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1.3"/>
+    <rect x="52" y="464" width="4" height="15" rx="2" fill="#BE123C"/>
+    <text x="66" y="476" class="zone">④ 控制面</text>
+    <text x="66" y="494" class="zone-sub">Controller 驱动预热任务，清单携带部署键</text>
+  </g>
+
+  <g id="training-signals">
+    <rect x="60" y="118" width="312" height="104" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="78" y="146" class="card-title">订单写端（sidecar）</text>
+    <text x="78" y="170" class="card-body">算每个阶段的消费顺序</text>
+    <text x="78" y="192" class="card-body">把 ConsumeOrder 写进共享内存环形缓冲</text>
+    <text x="78" y="214" class="card-body">同代际续写环形缓冲</text>
+
+    <rect x="60" y="246" width="312" height="124" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="78" y="274" class="card-title">DataLoader 钩子</text>
+    <text x="78" y="300" class="card-body">发送 advance、open_report 与 stage_switch 帧</text>
+    <text x="78" y="322" class="card-body">慢读时发送 read_miss 与 read_stall 帧</text>
+    <text x="78" y="344" class="card-body">帧单向发出，Agent 不回帧</text>
+    <text x="78" y="366" class="card-body">训练进程从宿主挂载点读块</text>
+  </g>
+
+  <g id="agent-daemon">
+    <rect x="560" y="118" width="352" height="104" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="578" y="146" class="card-title">钩子与订单读端</text>
+    <text x="578" y="170" class="card-body">接收五类帧与环形缓冲文件</text>
+    <text x="578" y="192" class="card-body">缺失块按最高优先级入队</text>
+    <text x="578" y="214" class="card-body">阶段切换时装入新消费顺序</text>
+
+    <rect x="560" y="246" width="352" height="124" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="578" y="274" class="card-title">预取队列与预热任务</text>
+    <text x="578" y="300" class="card-body">四级优先级，跨队列一张去重表</text>
+    <text x="578" y="322" class="card-body">本地命中跳过下载，未命中回源</text>
+    <text x="578" y="344" class="card-body">代际、序号与就绪位图</text>
+    <text x="578" y="366" class="card-body">取消撤回该任务的下载作用域</text>
+  </g>
+
+  <g id="node-cache">
+    <rect x="1080" y="118" width="340" height="104" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="1098" y="146" class="card-title">本地块存储</text>
+    <text x="1098" y="170" class="card-body">节点磁盘上的 blocks/&lt;fp[0:2]&gt;/&lt;fp&gt;.blk</text>
+    <text x="1098" y="192" class="card-body">每次打开都重新校验指纹</text>
+    <text x="1098" y="214" class="card-body">淘汰只删除本地副本</text>
+
+    <rect x="1080" y="246" width="340" height="124" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="1098" y="274" class="card-title">合并回源网关与源站</text>
+    <text x="1098" y="300" class="card-body">只有块读取走网关</text>
+    <text x="1098" y="322" class="card-body">网关失败回退到源站</text>
+    <text x="1098" y="344" class="card-body">快照指针留在源站</text>
+    <text x="1098" y="366" class="card-body">读者声明写到源站</text>
+  </g>
+
+  <g id="control-plane">
+    <rect x="560" y="530" width="340" height="72" rx="10" fill="#FFFFFF" stroke="#BE123C" stroke-width="1.2"/>
+    <text x="578" y="558" class="card-title">Controller</text>
+    <text x="578" y="582" class="card-body">下发预热任务，轮询进度与节点状态</text>
+
+    <rect x="940" y="530" width="480" height="72" rx="10" fill="#FFFFFF" stroke="#BE123C" stroke-width="1.2"/>
+    <text x="958" y="558" class="card-title">部署清单与配置键</text>
+    <text x="958" y="582" class="card-body">每节点一个 DaemonSet、环境变量与探针契约</text>
+  </g>
+
+  <g id="flows">
+    <path class="main" d="M 372 170 L 560 170" stroke="#4F46E5" marker-end="url(#arrow-indigo)"/>
+    <text x="466" y="160" class="halo" stroke="#FFFFFF" text-anchor="middle">共享内存订单</text>
+    <text x="466" y="160" class="label" text-anchor="middle">共享内存订单</text>
+
+    <path class="main" d="M 372 300 L 420 300 L 420 200 L 560 200" stroke="#4F46E5" marker-end="url(#arrow-indigo)"/>
+    <text x="480" y="290" class="halo" stroke="#FFFFFF" text-anchor="middle">缺失块帧</text>
+    <text x="480" y="290" class="label" text-anchor="middle">缺失块帧</text>
+
+    <path class="main" d="M 736 222 L 736 246" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="748" y="239" class="halo" stroke="#ECFDF5">入队与阶段切换</text>
+    <text x="748" y="239" class="label">入队与阶段切换</text>
+
+    <path class="main" d="M 912 280 L 1080 280" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="996" y="270" class="halo" stroke="#FFFFFF" text-anchor="middle">读写块</text>
+    <text x="996" y="270" class="label" text-anchor="middle">读写块</text>
+
+    <path class="main" d="M 912 330 L 1080 330" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="996" y="320" class="halo" stroke="#FFFFFF" text-anchor="middle">取缺失块</text>
+    <text x="996" y="320" class="label" text-anchor="middle">取缺失块</text>
+
+    <path class="main" d="M 620 530 L 620 400" stroke="#BE123C" marker-end="url(#arrow-rose)"/>
+    <text x="632" y="425" class="halo" stroke="#FFF1F2">下发预热任务</text>
+    <text x="632" y="425" class="label">下发预热任务</text>
+
+    <path class="side" d="M 800 530 L 800 400" marker-end="url(#arrow-rose)"/>
+    <text x="812" y="460" class="halo" stroke="#FFF1F2">上报状态</text>
+    <text x="812" y="460" class="label">上报状态</text>
+
+    <path class="structure" d="M 940 566 L 920 566 L 920 400" stroke="#BE123C" marker-end="url(#arrow-rose)"/>
+    <text x="932" y="500" class="halo" stroke="#FFF1F2">DaemonSet 与环境键</text>
+    <text x="932" y="500" class="label">DaemonSet 与环境键</text>
+  </g>
+</svg>

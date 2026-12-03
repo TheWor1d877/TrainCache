@@ -26,7 +26,7 @@ import (
 
 const (
 	// ConditionFirstReady records the first instant at which any Pod reached
-	// its integer threshold; condition ② starts from this timestamp (D15).
+	// its integer threshold; condition ② starts from this timestamp (D72).
 	ConditionFirstReady = "FirstReady"
 	// ConditionGateReleased and ConditionGateDegraded record the terminal gate
 	// verdict.
@@ -57,7 +57,7 @@ func isTerminal(task *traincachev1alpha1.WarmupTask) bool {
 // failures are treated as stopped nodes so a Pod is not assigned to a node
 // whose initial Submit already failed. previous is this round's ledger: pairs
 // still running at the current generation are the hysteresis input (docs/7.1-design.md
-// 《GWAA 分配》, docs/7.2 D45) that keeps an incumbent from being replaced just because another
+// 《GWAA 分配》, docs/7.2 D95) that keeps an incumbent from being replaced just because another
 // node landed one block first.
 func (r *Reconciler) computePlacement(
 	task *traincachev1alpha1.WarmupTask,
@@ -113,7 +113,7 @@ func (r *Reconciler) computePlacement(
 // seed comes from the task UID and generation, so every poll of the same
 // generation draws the same shuffle order: at cold start all c_ij are equal, and
 // a per-reconcile random stream would flip the assignment each round and cancel
-// the previous submits (D32). Different tasks and spec updates still get an
+// the previous submits (D82). Different tasks and spec updates still get an
 // independent order. Reconciler.Rand overrides it in tests.
 func (r *Reconciler) gwaaRand(task *traincachev1alpha1.WarmupTask) *rand.Rand {
 	if r.Rand != nil {
@@ -193,7 +193,7 @@ func readinessFor(task *traincachev1alpha1.WarmupTask, pod int32, node string) *
 // entry per PodDetail.Index. A changed assignment replaces the entry's
 // assigned-node fact with this round's observation (or clears it when none is
 // available), so stale data from the previous node is never relabeled.
-// MinUnmet is stamped onto every entry from placement.Decisions (D40).
+// MinUnmet is stamped onto every entry from placement.Decisions (D90).
 func applyAssignment(
 	task *traincachev1alpha1.WarmupTask,
 	placement gwaa.Output,
@@ -342,7 +342,7 @@ func (r *Reconciler) evaluateGate(task *traincachev1alpha1.WarmupTask) gateEvalu
 }
 
 // ensureFirstReady freezes the first time any Pod reached its integer
-// threshold. Once the condition exists it is never updated (D15).
+// threshold. Once the condition exists it is never updated (D72).
 func (r *Reconciler) ensureFirstReady(task *traincachev1alpha1.WarmupTask, pods []gate.PodGateState, now time.Time) time.Time {
 	if existing := meta.FindStatusCondition(task.Status.Conditions, ConditionFirstReady); existing != nil {
 		return existing.LastTransitionTime.Time
@@ -552,7 +552,7 @@ func scoreBits(task *traincachev1alpha1.WarmupTask, pod int32, node string, requ
 
 // removeGates patches each selected Pod once: it drops the warmup scheduling
 // gate and writes this Pod's node→score snapshot in the same object update
-// (D49). The scheduler therefore only sees a schedulable Pod that already
+// (D99). The scheduler therefore only sees a schedulable Pod that already
 // carries its scores. Pods whose gate is already absent are skipped and their
 // annotation is left frozen; a failure on one Pod does not undo the others, and
 // the next reconcile retries only the remaining gates.

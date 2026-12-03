@@ -68,7 +68,7 @@ type Fetcher struct {
 
 	// OnMerge 是同 key 合并钩子:本调用因已有在途下载而登记为等待者时调用一次,
 	// 参数为 fetch key。由装配层在 Fetcher 构造后设置(并发使用前);nil = 不回调。
-	// 回调在调用方 goroutine 内同步执行,不得阻塞(仅用于计数,如 D48 singleflight)。
+	// 回调在调用方 goroutine 内同步执行,不得阻塞(仅用于计数,如 singleflight)。
 	OnMerge func(key string)
 
 	mu       sync.Mutex
@@ -88,7 +88,7 @@ func New(store objectstore.Store, cs *cas.Store, opts Options) *Fetcher {
 }
 
 // MaxInflightBytes 返回实际生效的在途下载字节上限（Options 补齐默认值后），
-// 供 Agent 侧 traincache_fetch_bandwidth_limit_bytes 指标观测（D48）。只读访问器，
+// 供 Agent 侧 traincache_fetch_bandwidth_limit_bytes 指标观测。只读访问器，
 // 不改变 Fetch 语义。
 func (f *Fetcher) MaxInflightBytes() int64 { return f.opts.MaxInflightBytes }
 
@@ -97,7 +97,7 @@ func (f *Fetcher) MaxInflightBytes() int64 { return f.opts.MaxInflightBytes }
 // Release 信号量。相同 key 的并发 Fetch 合并为一次实际下载（in-flight map，等待者共享结果）；
 // 等待者的 ctx 取消只影响等待者自身，不取消实际下载。
 // 返回块指纹。命中检查是调用方职责：先经 index.Catalog.Lookup 取指纹、cas.Open
-// 验存在，未命中才调用本方法（对应 docs/2 "缓存命中就不触及数据源"）。
+// 验存在，未命中才调用本方法（对应 docs/2-three-layer-architecture.md 的缓存 Agent DaemonSet 一节）。
 func (f *Fetcher) Fetch(ctx context.Context, key string, expectSize int64) (cas.Fingerprint, error) {
 	return f.FetchWithAdmission(ctx, key, expectSize, AdmissionReading)
 }

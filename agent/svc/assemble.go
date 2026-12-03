@@ -40,11 +40,11 @@ const (
 // defaultEvictPolicy 是默认淘汰策略名(M4:heat 档行为不变)。
 const defaultEvictPolicy = "heat"
 
-// selfOpenGuardTTL 是 Agent 自打开守卫的有效期(D49;覆盖 inotify 轮询与处理延迟)。
+// selfOpenGuardTTL 是 Agent 自打开守卫的有效期(D36;覆盖 inotify 轮询与处理延迟)。
 const selfOpenGuardTTL = 3 * time.Second
 
 // Agent 是 svc 装配产物:持有配置与各子模块实例(设计《架构与依赖方向》:svc 是装配层;导出字段
-// 供接线测试与探针注入)。collector 装配期构造,订单上下文由 provider 注入(D63),
+// 供接线测试与探针注入)。collector 装配期构造,订单上下文由 provider 注入(D48),
 // 不再绑 ring。
 type Agent struct {
 	Cfg         Config
@@ -52,21 +52,21 @@ type Agent struct {
 	Orders      *OrderDiscovery
 	Prefetch    *PrefetchManager     // per-dataset 预取资源(§7.3)
 	Preheat     *PreheatTasks        // 预热任务状态机(§7.2)
-	CS          *cas.Store           // 本地 CAS(D34)
-	Fetcher     *fetch.Fetcher       // 回源取数(D34)
+	CS          *cas.Store           // 本地 CAS
+	Fetcher     *fetch.Fetcher       // 回源取数
 	ObjectStore objectstore.Store    // 对象存储(装配注入点:生产 S3 兼容后端 / 测试 Mock)
-	Rescan      *rescan.Rescanner    // 重扫描与坏块修复(M4/D35)
-	Collector   *collector.Collector // 采集层(M5/D63;装配期构造,StartBackground 启动)
+	Rescan      *rescan.Rescanner    // 重扫描与坏块修复(M4/D28)
+	Collector   *collector.Collector // 采集层(M5/D48;装配期构造,StartBackground 启动)
 	Evictor     *evictor.Evictor     // 磁盘淘汰循环(M6/§7.6)
 	HookSock    *HookSock            // 钩子收端(M5/§5.4)
-	// LogAgg 是 60s 汇总日志聚合器(8.1 §3.3/§4.2):下载与缓存两类汇总共用一条
+	// LogAgg 是 60s 汇总日志聚合器(logging.md 的汇总行一节):下载与缓存两类汇总共用一条
 	// ticker,由 StartBackground 启动;nil 表示不记汇总(仅测试装配)。
 	LogAgg *logagg.Aggregator
-	// ReaderRegistry 是 R2 读者登记器(设计《快照与回收》):声明本节点跟随的 snapID,
+	// ReaderRegistry 是 D38 读者登记器(设计《快照与回收》):声明本节点跟随的 snapID,
 	// 供 GC 按读者确认删除。装配期构造,StartBackground 起心跳。
 	ReaderRegistry *index.ReaderRegistry
 
-	// selfOpen 是 Agent 自打开守卫(D49):prefetch/fetch/rescan/backfill/stall 归因的
+	// selfOpen 是 Agent 自打开守卫(D36):prefetch/fetch/rescan/backfill/stall 归因的
 	// 本地块读取先 Mark,collector 的 inotify 兜底以 SelfOpened 过滤。nil 安全。
 	selfOpen *prefetch.SelfOpenGuard
 
@@ -74,11 +74,11 @@ type Agent struct {
 	// 循环生命周期取首次注入的 signal ctx)。
 	localGCOnce sync.Once
 
-	// M9 阶段/归因骨架(D47;装配期构造,业务逻辑由 M9 填写)。
+	// M9 阶段/归因骨架(D35;装配期构造,业务逻辑由 M9 填写)。
 	phase *phaseTracker
 	stall *stallAttributor
 
-	// sourceState 是网关降级状态机(9.1 §4.3);TRAINCACHE_GATEWAY_ENDPOINT 为空时为 nil
+	// sourceState 是网关降级状态机(8.1 §4.3);TRAINCACHE_GATEWAY_ENDPOINT 为空时为 nil
 	// (未启用网关,ObjectStore 即源站 store)。
 	sourceState *sourceState
 }
@@ -87,7 +87,7 @@ type Agent struct {
 // GET /<bucket>?location=,网关对外只需处理 GET 与 HEAD 对象请求。
 const gatewayRegion = "us-east-1"
 
-// gatewayMaxRetries 是网关客户端的 SDK 重试次数(9.1 §4.2/§6.5)。网关的 503
+// gatewayMaxRetries 是网关客户端的 SDK 重试次数(8.1 §4.2/§6.5)。网关的 503
 // (XTraincacheGatewayUnavailable / XTraincacheGatewaySlowDown)是控制信号:准入拒绝
 // 应快速回退直连、网关下线应快速降级,不允许 SDK 按默认 10 次指数退避放大重试。
 // minio-go v7.3.0 的该字段语义是「总尝试次数」,1 表示最多 1 次尝试(不重试),
@@ -97,7 +97,7 @@ const gatewayMaxRetries = 1
 // Assemble 构造并持有子模块实例(依赖方向 cmd → svc → 子模块 → core 单向无环,设计《架构与依赖方向》):
 // cas → objectstore(S3 兼容客户端)→ fetch → …(装配序见 assembleWith)。
 //
-// 网关接线(9.1 §4.3/§4.4):GatewayEndpoint 为空时与改动前完全一致,只构造源站 store;
+// 网关接线(8.1 §4.3/§4.4):GatewayEndpoint 为空时与改动前完全一致,只构造源站 store;
 // 非空时再构造网关 store 并包成 backendStore(Get 走选择器,其余方法直连源站)。
 func Assemble(cfg Config) (*Agent, error) {
 	store, err := objectstore.NewSourceS3Store(cfg.ObjstoreEndpoint, cfg.ObjstoreAccessKey,
@@ -110,7 +110,7 @@ func Assemble(cfg Config) (*Agent, error) {
 		return assembleWith(store, cfg)
 	}
 
-	// 网关与 Agent 共用源站凭证/桶(9.1 §1.4);到网关的 TLS 由 GatewaySecure 独立控制。
+	// 网关与 Agent 共用源站凭证/桶(8.1 §1.4);到网关的 TLS 由 GatewaySecure 独立控制。
 	gateway, err := objectstore.NewS3StoreWithOptions(cfg.GatewayEndpoint, cfg.ObjstoreAccessKey,
 		cfg.ObjstoreSecretKey, cfg.ObjstoreBucket, cfg.GatewaySecure,
 		objectstore.Options{
@@ -162,7 +162,7 @@ func assembleWith(obj objectstore.Store, cfg Config) (*Agent, error) {
 	}
 	ag.CS = cs
 
-	// D49 self-open guard:fetch 在读回校验前登记指纹(通用钩子,core 不依赖 prefetch)。
+	// D36 self-open guard:fetch 在读回校验前登记指纹(通用钩子,core 不依赖 prefetch)。
 	// 最早安装在 cas.Store 实例上(Open 前置观察者):本进程任何经 Store.Open 的读打开
 	// (Commit 校验、fetch 读回、rescan/backfill 等)都登记为自打开;显式 Mark 点保留
 	// (幂等无害)。必须在 fetch/prefetcher/rescan/backfill 构造之前完成。
@@ -177,7 +177,7 @@ func assembleWith(obj objectstore.Store, cfg Config) (*Agent, error) {
 		DatasetWhitelist: cfg.DatasetWhitelist,
 		Node:             cfg.NodeName.String(),
 	})
-	// 8.1 §3.3/§4.2:逐块下载与缓存命中共用一个 60s 汇总聚合器(单 ticker);
+	// logging.md 的汇总行一节:逐块下载与缓存命中共用一个 60s 汇总聚合器(单 ticker);
 	// 逐块明细走 Debug 采样,Info 只留窗口汇总。
 	ag.LogAgg = logagg.New(logagg.Options{Verify: cfg.Verify})
 
@@ -185,14 +185,14 @@ func assembleWith(obj objectstore.Store, cfg Config) (*Agent, error) {
 	ag.phase = newPhaseTracker(lookahead)
 	ag.Prefetch = NewPrefetchManager(obj, cs, ag.Fetcher, ag.Metrics)
 	ag.Prefetch.SetCacheCapacityBytes(cfg.CacheCapacityBytes) // 订单预取降级判据(字节维度)
-	ag.Prefetch.SetSelfOpenGuard(ag.selfOpen)                 // D49:各 dataset 预取器的本地命中/读回打开
-	ag.Prefetch.SetLogAggregator(ag.LogAgg)                   // 8.1 §4.2:逐块下载计入 60s 汇总
-	// R1/R2(设计《快照与回收》):快照跟随周期 + 读者登记器(grace = 2*刷新周期,
+	ag.Prefetch.SetSelfOpenGuard(ag.selfOpen)                 // D36:各 dataset 预取器的本地命中/读回打开
+	ag.Prefetch.SetLogAggregator(ag.LogAgg)                   // logging.md 的汇总行一节:逐块下载计入 60s 汇总
+	// D45/D38(设计《快照与回收》):快照跟随周期 + 读者登记器(grace = 2*刷新周期,
 	// 与 core ReaderGrace 默认口径一致)。Follow/心跳由 StartBackground 注入 ctx 后启动。
 	interval := cfg.indexRefreshInterval()
 	ag.ReaderRegistry = index.NewReaderRegistry(obj, cfg.NodeName.String(), 2*interval)
 	ag.Prefetch.SetIndexFollow(interval, ag.ReaderRegistry)
-	// R4(设计《快照与回收》):条件写探测(默认关闭;不支持/失败只告警,不阻止启动)。
+	// D40(设计《快照与回收》):条件写探测(默认关闭;不支持/失败只告警,不阻止启动)。
 	if cfg.ObjstoreProbeConditionalWrite {
 		probeCtx, cancel := context.WithTimeout(context.Background(), conditionalWriteProbeTimeout)
 		probeErr := objectstore.ProbeConditionalWrite(probeCtx, obj)
@@ -205,33 +205,33 @@ func assembleWith(obj objectstore.Store, cfg Config) (*Agent, error) {
 	}
 	ag.Prefetch.phase = ag.phase
 	// 块/事件 → dataset 归属:按 ring 订单/已知 bundle 解析,不要求索引命中(与
-	// demand 同口径,钩子 resolveDataset;D60)。
+	// demand 同口径,钩子 resolveDataset;D45)。
 	ag.phase.setDatasetResolver(func(ref ordersource.ChunkRef) (string, bool) {
 		return ag.resolveDataset(ref)
 	})
-	// M9/D47 归因依赖:本地存在性 + 预取 pending/当前窗口(桩返回 false,逻辑由 M9 填写)。
+	// M9/D35 归因依赖:本地存在性 + 预取 pending/当前窗口(桩返回 false,逻辑由 M9 填写)。
 	ag.stall = newStallAttributorWithThreshold(ag.stallLocalExists, ag.stallInflight,
 		ag.stallCurrentWindow, cfg.ReadStallMinWaitMS, cfg.ReadStallWindowMS)
 	ag.Preheat = NewPreheatTasks(cfg, ag.Prefetch)
 	ag.Preheat.SetLogAggregator(ag.LogAgg) // 任务结束提前输出下载汇总
-	// 读时坏块修复与块完成触达(D24)接线(实现见 wire.go)。
+	// 读时坏块修复与块完成触达(D30)接线(实现见 wire.go)。
 	ag.Prefetch.SetBlockDoneHook(ag.onBlockDone)
 	ag.Prefetch.SetCorruptRepairHook(ag.repairCorrupt)
 	// 新订单到达 → 刷新订单内块 t_touch(设计《回收与磁盘淘汰》任务 4;实现见 instrument.go/wire.go)。
 	ag.Prefetch.SetOrderTouchHook(ag.onOrderTouch)
 
-	// 采集层(D63/设计《热度与命中率》):装配期构造,订单上下文经 provider 注入,不再绑 ring;
+	// 采集层(D48/设计《热度与命中率》):装配期构造,订单上下文经 provider 注入,不再绑 ring;
 	// Start 由 StartBackground 在 signal ctx 下调用(无 ring 也照常统计)。
 	ag.Collector = collector.NewCollector(cfg.CacheRoot, ag.Metrics, collectorConfig(cfg.Heat))
 	ag.Collector.SetOrderContextProvider(ag.orderContext)
 	ag.Collector.SetAdvanceCallback(ag.onCalibratedAdvance)
 	ag.Collector.SetOpenCallback(ag.onInotifyOpen)
 	ag.Collector.SetOpenFilter(ag.selfOpen.SelfOpened)
-	ag.Collector.SetLogAggregator(ag.LogAgg) // 8.1 §4.2:命中/未命中计入 60s 汇总
+	ag.Collector.SetLogAggregator(ag.LogAgg) // logging.md 的汇总行一节:命中/未命中计入 60s 汇总
 
 	// 重扫描(M4):catalogFor 与预取管理器共用同一 bundle(同一 dataset 一个 Catalog)。
 	ag.Rescan = rescan.New(cs, ag.Fetcher, obj, ag.catalogFor, rescanMetrics{ag.Metrics})
-	ag.Rescan.SetSelfOpenMarker(ag.selfOpen.Mark) // D49:扫描校验/修复读回
+	ag.Rescan.SetSelfOpenMarker(ag.selfOpen.Mark) // D36:扫描校验/修复读回
 	// M8/M9 指标接线(singleflight 合并钩子、限速上限、修复队列初始深度;见 metricswiring.go)。
 	ag.wireMetrics()
 
@@ -251,12 +251,12 @@ func assembleWith(obj objectstore.Store, cfg Config) (*Agent, error) {
 		CacheCapacityBytes: cfg.CacheCapacityBytes,
 	})
 
-	// Store.Open/Put 观察者注册(D49 自打开守卫 + 设计《回收与磁盘淘汰》D58 字节维度累计;实现见 wiring.go,
+	// Store.Open/Put 观察者注册(D36 自打开守卫 + 设计《回收与磁盘淘汰》D43 字节维度累计;实现见 wiring.go,
 	// 抽成方法是为了让装配级测试覆盖同一处注册)。
 	ag.installStoreObservers(cs)
 
 	// 发现循环由 agentd 在 signal ctx 下起 goroutine 运行(M2);handler = M2 日志行 + 预取
-	// 接线(M3);订单通道状态由发现循环单写者聚合(D63)。
+	// 接线(M3);订单通道状态由发现循环单写者聚合(D48)。
 	ag.Orders = NewOrderDiscovery(cfg.OrdersDir, ag.Metrics, HandleOrder(ag.Prefetch))
 	// 活跃数据集集合是归属解析的候选范围:发现循环每拍与每次订单投递后发布,
 	// 预取管理器据此让旧数据集退出解析(设计《订单通道降级》)。
@@ -281,7 +281,7 @@ func newEvictPolicyFromEnv() (evictor.Policy, error) {
 	}
 }
 
-// markSelfOpen 在 Agent 自身读取本地块前登记指纹(D49;nil 安全)。
+// markSelfOpen 在 Agent 自身读取本地块前登记指纹(D36;nil 安全)。
 func (a *Agent) markSelfOpen(fp cas.Fingerprint) {
 	if a.selfOpen != nil {
 		a.selfOpen.Mark(fp)
@@ -305,7 +305,7 @@ type PrefetchManager struct {
 	cs       *cas.Store
 	fetcher  *fetch.Fetcher
 	m        *metrics.Registry
-	selfOpen *prefetch.SelfOpenGuard // D49 自打开守卫(SetSelfOpenGuard 注入;m.mu 保护)
+	selfOpen *prefetch.SelfOpenGuard // D36 自打开守卫(SetSelfOpenGuard 注入;m.mu 保护)
 	logAgg   *logagg.Aggregator      // 60s 汇总聚合器(SetLogAggregator 注入;m.mu 保护)
 
 	baseCtx context.Context // 预取器调度生命周期(Close 取消)
@@ -339,7 +339,7 @@ type PrefetchManager struct {
 	p0Mu      sync.Mutex
 	p0Pending map[p0Ref]int
 
-	// orderMu 保护最近一次成功安装的订单(D63:钩子 stage_switch 帧不带 dataset,
+	// orderMu 保护最近一次成功安装的订单(D48:钩子 stage_switch 帧不带 dataset,
 	// 以其为基底构造下一单;无订单上下文时丢弃帧)。
 	orderMu    sync.Mutex
 	lastPodUID string
@@ -352,7 +352,7 @@ type PrefetchManager struct {
 	// refreshInterval 是 Catalog.Follow 的刷新周期与心跳周期基数(设计《快照与回收》;
 	// 装配期注入,零值由 Catalog 自身回退默认 5s)。
 	refreshInterval time.Duration
-	// registry 是 R2 读者登记器(原子指针:装配期注入后仅供 OnSnapshotChange 回调读)。
+	// registry 是 D38 读者登记器(原子指针:装配期注入后仅供 OnSnapshotChange 回调读)。
 	registry atomic.Pointer[index.ReaderRegistry]
 	// lifecycleCtx 是 Follow/心跳的生命周期 ctx(Agent.StartBackground 注入;
 	// m.mu 保护,未注入前不启动 Follow,避免 context.Background 泄漏)。
@@ -364,14 +364,14 @@ type PrefetchManager struct {
 
 // blockDoneHook 是块完成触达的 svc 侧签名(含 dataset 归属与该 dataset 的 Catalog,
 // 供回调内解析指纹):err == nil = 块就绪/下载成功。在预取器调度协程内同步调用,
-// 实现不得阻塞(见D24)。
+// 实现不得阻塞(见D30)。
 type blockDoneHook func(dataset string, cat *index.Catalog, ref prefetch.ChunkRef, err error)
 
 // corruptRepairHook 是读时坏块修复的 svc 侧签名(冻结语义:Quarantine + RepairOne;
 // 在工作协程内调用,可阻塞)。返回 nil 且重开成功 → 预取器按就绪继续。
 type corruptRepairHook func(ctx context.Context, dataset string, cat *index.Catalog, ref prefetch.ChunkRef) error
 
-// p0Ref 是 P0 在途保护表的键(块身份;与 D25 键同粒度)。
+// p0Ref 是 P0 在途保护表的键(块身份;与 D31 键同粒度)。
 type p0Ref struct {
 	dataset string
 	path    string
@@ -400,7 +400,7 @@ func NewPrefetchManager(store objectstore.Store, cs *cas.Store, f *fetch.Fetcher
 	}
 }
 
-// SetSelfOpenGuard 注入 Agent 自打开守卫(D49;装配期在首个 bundle 构造前调用一次)。
+// SetSelfOpenGuard 注入 Agent 自打开守卫(D36;装配期在首个 bundle 构造前调用一次)。
 // 传 nil 解除。m.mu 串行化,bundleFor 在同一锁下读取。
 func (m *PrefetchManager) SetSelfOpenGuard(g *prefetch.SelfOpenGuard) {
 	m.mu.Lock()
@@ -537,7 +537,7 @@ type datasetBundle struct {
 	// RefreshManifest 并清空随后加载的映射;空订单写入非 nil 空切片显式清除。
 	followPrefixes []string
 
-	// fpGen/fpIndex 是按订单代际缓存的指纹反向索引(D49):键含 stageID、Chunk 数、
+	// fpGen/fpIndex 是按订单代际缓存的指纹反向索引(D36):键含 stageID、Chunk 数、
 	// 首尾 ref,订单切换即重建。索引一经安装不再原地修改(重建换新 map),锁外查询安全。
 	fpGen   fpIndexGen
 	fpIndex map[cas.Fingerprint][]ordersource.ChunkRef
@@ -562,7 +562,7 @@ func orderGeneration(o ordersource.ConsumeOrder) fpIndexGen {
 
 // bundleFor 取/建 dataset 的 bundle(惰性:首个入口触发构造)。initialPrefixes 非 nil
 // 时随构造装入 followPrefixes——首次构造即携带订单前缀 hint,先于 Follow 启动
-// (Follow 首轮检查不等定时器,D60);既有 bundle 忽略本参数,其前缀由
+// (Follow 首轮检查不等定时器,D45);既有 bundle 忽略本参数,其前缀由
 // orderPrefixes 跟随 followPrefixes/lastOrder 演进。无订单入口传 nil。
 func (m *PrefetchManager) bundleFor(dataset string, initialPrefixes []string) *datasetBundle {
 	m.mu.Lock()
@@ -581,8 +581,8 @@ func (m *PrefetchManager) bundleFor(dataset string, initialPrefixes []string) *d
 	})
 	pf := prefetch.New(cat, m.fetcher, m.cs, m.m, prefetch.Config{
 		Lookahead:     lookahead,
-		SelfOpenGuard: m.selfOpen, // D49:本地命中/读回/ETA 探测打开前 Mark
-		LogAgg:        m.logAgg,   // 8.1 §4.2:逐块下载/校验计入 60s 汇总
+		SelfOpenGuard: m.selfOpen, // D36:本地命中/读回/ETA 探测打开前 Mark
+		LogAgg:        m.logAgg,   // logging.md 的汇总行一节:逐块下载/校验计入 60s 汇总
 		OnP0Done: func(ref prefetch.ChunkRef, err error) {
 			// 完成即移出 P0 在途保护表(在分发预热状态机之前,保持保护表新鲜)。
 			m.removeP0Ref(dataset, ref)
@@ -607,7 +607,7 @@ func (m *PrefetchManager) bundleFor(dataset string, initialPrefixes []string) *d
 		b.followPrefixes = initialPrefixes // 发布前装入,无并发读者
 	}
 	m.bundles[dataset] = b
-	// R1(设计《快照与回收》/D60):hint 在 b 发布前装入(创建与 m.mu 同段持有,Follow 的
+	// D45(设计《快照与回收》):hint 在 b 发布前装入(创建与 m.mu 同段持有,Follow 的
 	// prefixesFn 用 b.mu,无并发窗口);生命周期 ctx 未注入时 startFollowLocked
 	// 空转,由 StartBackground 对既有 bundle 补启动。
 	m.startFollowLocked(b)
@@ -723,7 +723,7 @@ func (b *datasetBundle) orderSnapshot() (ordersource.ConsumeOrder, bool) {
 	return b.lastOrder, true
 }
 
-// orderContext 解析打开事件的订单上下文(D63/collector provider):
+// orderContext 解析打开事件的订单上下文(D48/collector provider):
 //   - ref 非空:按已知 dataset 的 Catalog 查块归属该 dataset,再取该 dataset 当前订单;
 //     索引未命中时回退扫描各 dataset 当前订单的 chunks(订单刚装、分片未加载的窗口);
 //   - ref 为空(inotify):按指纹反查各 dataset 当前订单的候选块引用。
@@ -812,7 +812,7 @@ func (m *PrefetchManager) lookupRef(dataset string, ref ordersource.ChunkRef) (i
 	return m.bundleFor(dataset, nil).catalog.Lookup(context.Background(), ref.Path, ref.Chunk)
 }
 
-// lookupFingerprint 按指纹反查当前订单中的候选块引用(D49;inotify OPEN 兜底用)。
+// lookupFingerprint 按指纹反查当前订单中的候选块引用(D36;inotify OPEN 兜底用)。
 // Catalog 无按指纹反查接口,故惰性遍历 lastOrder.Chunks 逐个 Lookup 建整张反向索引,
 // 同一订单代际内查询 O(1);无订单返回 nil。索引构建在 bundle 锁外进行(先快照订单、
 // 锁外 Catalog 查询、再校验代际安装),并发下允许重复构建但无数据竞争。
@@ -963,7 +963,7 @@ func (b *datasetBundle) protectedFPs() []cas.Fingerprint {
 }
 
 // ForOrder 是订单入口(发现转发 goroutine 内串行调用;ctx = 发现循环 ctx):取/建 bundle
-// (订单前缀 hint 随构造装入,先于 Follow 首轮检查,D60)→ 只加载订单 chunks 涉及的前缀
+// (订单前缀 hint 随构造装入,先于 Follow 首轮检查,D45)→ 只加载订单 chunks 涉及的前缀
 // 分片(LoadPrefixes,不整包下载;经 measureLoadPrefixes 打索引线指标)→ 缓存压力判据
 // (容量 > 0 且邻域窗口字节超容量一半时降级为按需预取)→ 首个订单启动调度(Start;之后订单只走
 // OnStageSwitch)→ OnStageSwitch 安装新阶段(旧阶段降级/在途/ETA 均在预取器内部处理,svc 只记
@@ -974,7 +974,7 @@ func (m *PrefetchManager) ForOrder(ctx context.Context, podUID string, o orderso
 		return err
 	}
 	// 订单前缀 hint 必须在首次索引加载前写入:Follow 启动即执行首轮检查,读到空前缀
-	// 就会走 RefreshManifest 清空映射(D60;bundle 内 hint 装入先于 Follow 启动)。
+	// 就会走 RefreshManifest 清空映射(D45;bundle 内 hint 装入先于 Follow 启动)。
 	// 空订单写非 nil 空切片,显式清除上一单前缀且不回退。
 	prefixes := orderPaths(o.Chunks)
 	b := m.bundleFor(o.Dataset, prefixes)
@@ -1038,7 +1038,7 @@ func (m *PrefetchManager) ForOrder(ctx context.Context, podUID string, o orderso
 	if err != nil {
 		return err
 	}
-	// D63:记住最近一次成功安装的非空订单,供钩子 stage_switch 帧做基底(帧不带 dataset)。
+	// D48:记住最近一次成功安装的非空订单,供钩子 stage_switch 帧做基底(帧不带 dataset)。
 	if len(o.Chunks) > 0 {
 		m.orderMu.Lock()
 		m.lastPodUID, m.lastOrder, m.hasLast = podUID, o, true
@@ -1085,7 +1085,7 @@ func orderWindowBytes(ctx context.Context, cat *index.Catalog, chunks []ordersou
 	return total
 }
 
-// PreheatScope 结一个显式预热的下载作用域(D62):派生自预取管理器自身的 ctx,所以 Agent
+// PreheatScope 结一个显式预热的下载作用域(D47):派生自预取管理器自身的 ctx,所以 Agent
 // 关停连带取消,而任务自己能在 CancelPreheat 时提前把尚未完成的块从 core fetch 的准入
 // 排队里叫醒。调用方须在任务出表时调用返回的 cancel,否则 ctx 泄漏。
 func (m *PrefetchManager) PreheatScope() (context.Context, context.CancelFunc) {
@@ -1093,14 +1093,14 @@ func (m *PrefetchManager) PreheatScope() (context.Context, context.CancelFunc) {
 }
 
 // ForPreheat 是预热入队入口(SubmitPreheat 的 P0 入队):取/建 bundle → 未绑定 dataset 时
-// 以最小订单(dataset-only)播种——P0 抓取键(D25)的 dataset 取最近一次 ConsumeOrder 的
+// 以最小订单(dataset-only)播种——P0 抓取键(D31)的 dataset 取最近一次 ConsumeOrder 的
 // 绑定,预热先于订单到达时由播种补齐(真实首个订单随后覆盖;播种订单无 chunks,不影响
 // 阶段语义;副作用:产生一次 0 值字段的 stage_switch_eta 样本)→ 按需启动调度(生命周期 =
 // 管理器 ctx,先于订单到达也能推进)→ EnqueueP0(先于 Start 入队的块在 Start 后出队)。
 // refs 为空时无操作。
 //
 // ctx 是本次请求的生存期(取消则拒绝入队);work 是这批块的下载作用域,取消 work 即撤回
-// 尚未完成的块(D62),须来自 PreheatScope。阶段绑定与在途保护按 work 走。
+// 尚未完成的块(D47),须来自 PreheatScope。阶段绑定与在途保护按 work 走。
 func (m *PrefetchManager) ForPreheat(ctx, work context.Context, dataset string, refs []prefetch.ChunkRef) error {
 	return m.ForPreheatTask(ctx, work, "", dataset, refs)
 }

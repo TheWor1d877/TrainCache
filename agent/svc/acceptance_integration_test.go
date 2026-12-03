@@ -59,7 +59,7 @@ const (
 //     验收 1/9 借此把下载稳定停在"在途",从而在无任何块完成的前提下做确定性断言
 //     (不需要裸 sleep)。
 //
-// 索引分片/CURRENT/manifest 的读取也计入计数;数据块断言按 D25 键(prefix
+// 索引分片/CURRENT/manifest 的读取也计入计数;数据块断言按 D31 键(prefix
 // "<dataset>/blocks/")筛出,不与其混淆。
 type m3CountingStore struct {
 	*objectstore.Mock
@@ -154,7 +154,7 @@ func newIntegrationFixture(t *testing.T) *m3Fixture {
 
 // commit 落索引(同 preheat_test 的 commitDataset,额外按 maxPerShard 指定分片粒度:
 // 小粒度让不同 path 前缀落入独立分片,验收 5 据此断言"只加载所需分片";0 = 默认粒度):
-// 逐块 cas.Put → index.Writer.Commit → 按 specs 放源站对象(D25 键)/Evict 本地副本。
+// 逐块 cas.Put → index.Writer.Commit → 按 specs 放源站对象(D31 键)/Evict 本地副本。
 func (e *m3Fixture) commit(t *testing.T, dataset string, specs []svcBlockSpec, maxPerShard int) {
 	t.Helper()
 	ctx := context.Background()
@@ -427,7 +427,7 @@ func TestPreheatRPCProgress(t *testing.T) {
 // 不要求加载整个 Manifest;指定块预热不会意外下载未选中的数据块"):
 //   - 两个路径前缀(train-data / val-data)各 2 块、分片粒度 2 → 前缀各自成片;
 //   - 路径预热:仅所需分片被加载(未选中分片 Get 次数为零增量),选中块本地命中零下载;
-//   - 指定块预热:恰选中块被下载(D25 键),同前缀邻居与另一前缀块一律零下载。
+//   - 指定块预热:恰选中块被下载(D31 键),同前缀邻居与另一前缀块一律零下载。
 func TestScopedPreheatDownloads(t *testing.T) {
 	env := newIntegrationFixture(t)
 
@@ -522,7 +522,7 @@ func TestScopedPreheatDownloads(t *testing.T) {
 				t.Errorf("未选中块被意外下载: Get(%s) = %d, want 0", key, got)
 			}
 		}
-		// 数据块级下载恰为选中块一个(按 D25 键全量筛出)。
+		// 数据块级下载恰为选中块一个(按 D31 键全量筛出)。
 		got := env.store.keysWithPrefix(m3ChunkDataset + "/blocks/")
 		want := []string{selKey}
 		if !slices.Equal(got, want) {
@@ -567,7 +567,7 @@ func TestOrderStartsPrefetcher(t *testing.T) {
 	waitFor(t, "首阶段块全部就绪(预取前沿推进到末块)", func() bool {
 		return b.prefetcher.Status().PrefetchFrontier == chunks[len(chunks)-1]
 	})
-	// 本地命中场景:数据块级下载为零(D25 键无 Get)。
+	// 本地命中场景:数据块级下载为零(D31 键无 Get)。
 	if got := env.store.keysWithPrefix(m3OrderDataset + "/blocks/"); len(got) != 0 {
 		t.Errorf("本地命中场景出现数据块下载: %v, want 无", got)
 	}

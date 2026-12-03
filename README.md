@@ -68,10 +68,10 @@ One order of magnitude more data pushes the reuse ratio down and leaves only the
 - If readiness is still below `M` after `t_max`, the controller removes the gate and the Pod goes through default scheduling ([metrics](docs/4.3-bench-metrics-and-decisions.md)).
 - The scheduler plugin reads the Pod annotation `traincache.io/node-scores`, scores candidate nodes by readiness with global position decay, and picks the highest score.
 - Once the Pod is scheduled, agentd prefetches the next blocks in the order training consumes them. When an epoch, shuffle or curriculum switch arrives, agentd prefetches in the new order (`agent/ordersrc/`).
-- Bytes fetched to candidate nodes during warmup are counted in `startup_warmup_bytes`; bytes fetched during sustained prefetch are counted in `sustained_prefetch_bytes`. Every configuration in a cell shares these definitions ([metrics](docs/4.3-bench-metrics-and-decisions.md) §2).
-- With `gatewayEndpoint` set, agentd sends block GETs to a single-replica gateway. The gateway merges in-flight duplicate requests and, with its disk cache enabled, serves repeated blocks from its own disk; it re-signs SigV4 with its own credentials and terminates TLS to the origin ([9.x gateway](docs/9.1-design.md)).
-- Pods labeled `traincache.io/checkpoint` get an asynchronous checkpoint sidecar at admission. It copies checkpoint directories between the Pod volume and the backend, and its traffic bypasses the gateway ([10.x checkpoint](docs/10.1-design.md)).
-- `traintrace` is a read-only eBPF binary that records block I/O latency, major faults and readahead waste per cgroup and process, and writes structured metrics per run ([11.x eBPF](docs/11.0-eBPF-observability-tools.md)).
+- Bytes fetched to candidate nodes during warmup are counted in `startup_warmup_bytes`; bytes fetched during sustained prefetch are counted in `sustained_prefetch_bytes`. Every configuration in a cell shares these definitions ([metrics](docs/4.3-bench-metrics-and-decisions.md) §5).
+- With `gatewayEndpoint` set, agentd sends block GETs to a single-replica gateway. The gateway merges in-flight duplicate requests and, with its disk cache enabled, serves repeated blocks from its own disk; it re-signs SigV4 with its own credentials and terminates TLS to the origin ([8.x gateway](docs/8.1-design.md)).
+- Pods labeled `traincache.io/checkpoint` get an asynchronous checkpoint sidecar at admission. It copies checkpoint directories between the Pod volume and the backend, and its traffic bypasses the gateway ([9.x checkpoint](docs/9.1-design.md)).
+- `traintrace` is a read-only eBPF binary that records block I/O latency, major faults and readahead waste per cgroup and process, and writes structured metrics per run ([10.x eBPF](docs/10.0-eBPF-observability-tools.md)).
 
 ## Quick start
 
@@ -110,7 +110,7 @@ helm install traincache ./chart/traincache -n traincache --create-namespace \
 
 The chart's prerequisites and full values are in [chart/traincache/README.md](chart/traincache/README.md).
 
-**3. Bucket and credentials.** `DataSet.spec` takes `endpoint` (no scheme), `bucket` and `secretRef`. The Secret holds `accessKey` and `secretKey` and lives in the same namespace as the DataSet. For bucket setup see [cloud object storage deployment](docs/0-cloud-object-storage-deployment.md).
+**3. Bucket and credentials.** `DataSet.spec` takes `endpoint` (no scheme), `bucket` and `secretRef`. The Secret holds `accessKey` and `secretKey` and lives in the same namespace as the DataSet. For bucket setup see [parameter configuration](docs/PARAMETER-CONFIGURATION.md).
 
 **4. Verify the control plane.**
 
@@ -177,7 +177,7 @@ At 300 Mbit/s with ρ>1, TrainCache is slower than Fluid and JuiceFS. The hit ra
 
 The control plane issues warmup tasks, gate releases and node scores, and stays out of the data path. agentd runs on every node and writes blocks to node-local disk; training Pods mount that directory read-only through hostPath, so reads never pass through agentd. Read-side signals come from a DataLoader hook and an inotify side channel.
 
-Blocks come from one of two paths. With `gatewayEndpoint` empty, agentd sends every request to object storage. Once the field is set, agentd sends block GETs to the gateway, which merges duplicate requests into one origin fetch. The gateway is a single-replica Deployment listening on `:9413`; the contract and trade-offs are in [9.1 design](docs/9.1-design.md).
+Blocks come from one of two paths. With `gatewayEndpoint` empty, agentd sends every request to object storage. Once the field is set, agentd sends block GETs to the gateway, which merges duplicate requests into one origin fetch. The gateway is a single-replica Deployment listening on `:9413`; the contract and trade-offs are in [8.1 design](docs/8.1-design.md).
 
 ## Relationship to upstream
 
@@ -200,7 +200,6 @@ Documents under `docs/` are written in Chinese.
 
 | Document | Contents |
 |---|---|
-| [0 Cloud object storage deployment](docs/0-cloud-object-storage-deployment.md) | Bucket setup and credentials for S3-compatible storage |
 | [1 Introduction and background](docs/1-introduction-and-background.md) | Problem statement, external facts, positioning against Fluid and JuiceFS |
 | [2 Three-layer architecture](docs/2-three-layer-architecture.md) | Control plane, node plane, data sources and data-plane conventions |
 | [3 Field survey](docs/3-field-survey.md) | How Fluid and JuiceFS work, and the gaps found |
@@ -211,10 +210,11 @@ Documents under `docs/` are written in Chinese.
 | [5.x Cache core library](docs/5.1-design.md) | Requirements, plan, decisions and tests |
 | [6.x Agent service](docs/6.1-design.md) | Node-plane interfaces and decisions |
 | [7.x Controller and Scheduler](docs/7.1-design.md) | Control-plane interfaces and decisions |
-| [8.x Logging and monitoring](docs/8.1-design.md) | Metrics, log contract and usage |
-| [9.x Merge gateway](docs/9.1-design.md) | Gateway contract, decisions and tests |
-| [10.x Checkpoint sidecar](docs/10.1-design.md) | Injection, save and restore flow, backend plugins |
-| [11.x eBPF observability](docs/11.0-eBPF-observability-tools.md) | traintrace probes, metric contract and bench integration |
+| [8.x Merge gateway](docs/8.1-design.md) | Gateway contract, decisions and tests |
+| [9.x Checkpoint sidecar](docs/9.1-design.md) | Injection, save and restore flow, backend plugins |
+| [10.x eBPF observability](docs/10.0-eBPF-observability-tools.md) | traintrace probes, metric contract and bench integration |
+| [Logging](docs/logging.md) | Log fields, levels, sampling, redaction and usage |
+| [Metrics](docs/metrics.md) | Metric families, naming, labels and usage |
 | [CLI interface](docs/CLI-INTERFACE.md) | Command set, flags and exit codes |
 | [Parameter configuration](docs/PARAMETER-CONFIGURATION.md) | DataSet, WarmupTask and component parameters |
 | [Release constraints](docs/RELEASE-CONSTRAINTS.md) | Versions, images, artifacts and CI rules |

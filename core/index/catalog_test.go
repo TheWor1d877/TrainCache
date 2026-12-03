@@ -114,7 +114,7 @@ func TestListFull(t *testing.T) {
 	}
 }
 
-// TestListPrefixFilter：单分片横跨 /train-data 与 /val-data 两个前缀（D22 相关分片为加载
+// TestListPrefixFilter：单分片横跨 /train-data 与 /val-data 两个前缀（D15 相关分片为加载
 // 单元）→ List 的 prefix 过滤作用于条目而非分片：相关分片内不匹配的条目被剔除；部分前缀
 // 同样生效；相关分片但条目级零匹配 → 空结果、无错误。
 func TestListPrefixFilter(t *testing.T) {

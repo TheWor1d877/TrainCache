@@ -51,7 +51,7 @@ type svcBlockSpec struct {
 	chunk   int64
 	content string
 	local   bool // true = Commit 后留在本地 CAS(本地命中);false = Evict(需下载)
-	source  bool // true = 内容放源站(D25 键),供下载路径使用
+	source  bool // true = 内容放源站(D31 键),供下载路径使用
 }
 
 // newSvcFixture 构造装置:t.Cleanup 关闭管理器调度 ctx(不泄漏调度协程)。
@@ -114,7 +114,7 @@ func (fx *svcFixture) agent() *Agent {
 	}
 }
 
-// blockKeyLiteral 按 D25 字面量构造块对象键(独立于实现,防键布局漂移)。
+// blockKeyLiteral 按 D31 字面量构造块对象键(独立于实现,防键布局漂移)。
 func blockKeyLiteral(dataset string, ref prefetch.ChunkRef) string {
 	return dataset + "/blocks/" + ref.Path + "#" + strconv.FormatInt(ref.Chunk, 10)
 }
@@ -407,7 +407,7 @@ func TestSubmitPreheatChunkSelection(t *testing.T) {
 }
 
 // TestSubmitPreheatDownloadWithoutOrder:预热先于订单到达 —— 未绑定 dataset 时播种最小订单,
-// 未命中块走 D25 键下载并完成 DONE(本地副本落盘)。
+// 未命中块走 D31 键下载并完成 DONE(本地副本落盘)。
 func TestSubmitPreheatDownloadWithoutOrder(t *testing.T) {
 	fx := newSvcFixture(t)
 	fps := fx.commitDataset(t, testDataset, []svcBlockSpec{
@@ -423,7 +423,7 @@ func TestSubmitPreheatDownloadWithoutOrder(t *testing.T) {
 		t.Errorf("进度 = completed %d / failed %d, want 1/0", st.GetCompletedBlocks(), st.GetFailedBlocks())
 	}
 
-	// 下载路径确实用了 D25 键,且块已落本地。
+	// 下载路径确实用了 D31 键,且块已落本地。
 	keys, err := fx.store.List(context.Background(), testDataset+"/blocks/")
 	if err != nil {
 		t.Fatalf("store.List: %v", err)

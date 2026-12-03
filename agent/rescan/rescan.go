@@ -1,9 +1,9 @@
-// Package rescan 实现启动期重扫描与坏块修复(设计《启动与重启重扫描》《demand 补块与坏块修复》;decisionsD13)。
+// Package rescan 实现启动期重扫描与坏块修复(设计《启动与重启重扫描》《demand 补块与坏块修复》;decisionsD28)。
 //
 // Start 后在内部 goroutine 内执行(冻结流程):枚举 blocks/(cas.List)→ 1% 抽样全读
 // 校验(cas.Open 自校验 xxh3;四舍五入、非空至少 1 块,空目录直接 DONE)→ Phase=FULL_SCAN,
 // 后台全量校验其余块。发现 ErrCorrupt → Quarantine 入修复队列(计数器),全量扫描期间修复
-// 队列优先(先进先出:队列非空先修队内块,再继续扫描)。修复 = RepairOne:按 D25 键
+// 队列优先(先进先出:队列非空先修队内块,再继续扫描)。修复 = RepairOne:按 D31 键
 // <dataset>/blocks/<path>#<chunk> 经 core fetch 重下(Fetch 内部 Put 落块并读回校验,同键
 // 并发单飞)→ RemoveQuarantined(同指纹;约定内容同源、重下指纹不变)。读时坏块路径
 // (prefetch Config.OnCorrupt)复用同一 RepairOne,由接线阶段注入"Quarantine + RepairOne"包装。
@@ -74,7 +74,7 @@ type Rescanner struct {
 	catalogFor func(ctx context.Context, dataset string) (*index.Catalog, error)
 	m          Metrics
 
-	// selfOpen 是 Agent 自打开登记钩子(D49;装配期 SetSelfOpenMarker 注入,可为 nil):
+	// selfOpen 是 Agent 自打开登记钩子(D36;装配期 SetSelfOpenMarker 注入,可为 nil):
 	// 扫描校验与修复后读回在 Open 前调用,避免被 inotify 兜底误判为训练消费。
 	selfOpen func(fp cas.Fingerprint)
 
@@ -111,7 +111,7 @@ func New(cs *cas.Store, fetcher *fetch.Fetcher, obj objectstore.Store,
 	}
 }
 
-// SetSelfOpenMarker 注入 Agent 自打开登记钩子(D49;装配期调用一次,传 nil 解除)。
+// SetSelfOpenMarker 注入 Agent 自打开登记钩子(D36;装配期调用一次,传 nil 解除)。
 // 只接收指纹,不依赖 prefetch 类型(保持子模块依赖方向)。
 func (r *Rescanner) SetSelfOpenMarker(fn func(fp cas.Fingerprint)) {
 	r.mu.Lock()
@@ -207,7 +207,7 @@ func (r *Rescanner) run(ctx context.Context) {
 	}
 	r.setPhase(PhaseFullScan)
 
-	// 阶段二 FULL_SCAN:先构建 块指纹→(dataset,path,chunk) 映射(修复队的 D25 键来源),
+	// 阶段二 FULL_SCAN:先构建 块指纹→(dataset,path,chunk) 映射(修复队的 D31 键来源),
 	// 再后台全量校验其余块;修复队列优先(队列非空先修队内块,再继续扫描)。
 	mapping := r.buildMapping(ctx)
 	for _, fp := range pendingCorrupt {
@@ -238,7 +238,7 @@ func (r *Rescanner) run(ctx context.Context) {
 // Quarantine + Quarantined++ 并返回 true(调用方按映射入修复队列);ErrNotFound(已被并发
 // 隔离/淘汰)与 IO 错误只记日志(仍计 Sampled,不计 Verified)。不得持 r.mu 调用(内含 IO)。
 func (r *Rescanner) verify(fp cas.Fingerprint) (corrupt bool) {
-	r.markSelfOpen(fp) // D49:扫描校验打开前登记
+	r.markSelfOpen(fp) // D36:扫描校验打开前登记
 	br, err := r.cs.Open(fp)
 	if err == nil {
 		_ = br.Close()
@@ -390,7 +390,7 @@ func defaultPickSample(n, k int) []int {
 //   - 首段 "blocks"(顶层 blocks/ 目录,非 dataset 前缀)→ 跳过;
 //   - 首段 "dataset"(core 索引键布局 dataset/<name>/...)→ 取第二段为数据集名;第二段为空
 //     或为 "blocks"(名为 "dataset" 的数据集的数据键,其索引键仍会被取到)→ 跳过;
-//   - 其余取首段(D25 数据键布局 <dataset>/blocks/...)。
+//   - 其余取首段(D31 数据键布局 <dataset>/blocks/...)。
 //
 // 只做"可能是数据集名"的粗筛:非数据集前缀由 catalogFor / Catalog.List 失败自然淘汰。
 func datasetsOf(keys []string) []string {

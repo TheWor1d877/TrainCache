@@ -36,11 +36,11 @@ type phaseState struct {
 
 // phaseTracker 是 svc 侧阶段状态机(并发安全;事件可来自钩子读循环与预取调度协程)。
 type phaseTracker struct {
-	k int // 缺省启动/切换窗口大小 K(构造时注入;D46 取 prefetch_lookahead)
+	k int // 缺省启动/切换窗口大小 K(构造时注入;D63 取 prefetch_lookahead)
 
 	mu            sync.Mutex
 	states        map[string]*phaseState
-	kByDataset    map[string]int // 订单注入的窗口 K(D46:ConsumeOrder.PrefetchChunks)
+	kByDataset    map[string]int // 订单注入的窗口 K(D63:ConsumeOrder.PrefetchChunks)
 	lastDataset   string         // 最近一次可归属事件/切换的 dataset(无 resolver 时的回退)
 	resolver      func(ordersource.ChunkRef) (string, bool)
 	startupClosed bool // 全局 startup 已结束(首个订单窗口/首次切换完成)

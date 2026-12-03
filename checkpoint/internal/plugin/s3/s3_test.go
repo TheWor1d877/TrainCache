@@ -643,7 +643,7 @@ func TestScanLocalFiltersMarkersAndRejectsSymlink(t *testing.T) {
 	}
 }
 
-// requestCounter 只统计 GET 与 LIST 次数，用来锁住 D25 的枚举成本：多余份的
+// requestCounter 只统计 GET 与 LIST 次数，用来锁住 D135 的枚举成本：多余份的
 // 编号来自既有的那一次非递归 LIST，确认提交才按候选多付一次 GET。
 type requestCounter struct {
 	objectAPI
@@ -672,7 +672,7 @@ func (c *requestCounter) counts() (gets, lists int) {
 	return c.gets, c.lists
 }
 
-// TestResolveRequiresExactRankSet 锁住 D25 在 S3 侧的三种 rank 集合：
+// TestResolveRequiresExactRankSet 锁住 D135 在 S3 侧的三种 rank 集合：
 // world_size=3 时 {0,1,2} 完整、{0,1,3} 不完整（缺 2）、{0,1,2,3} 不完整（多出 3）。
 func TestResolveRequiresExactRankSet(t *testing.T) {
 	cases := []struct {
@@ -740,7 +740,7 @@ func TestResolveExtraRankWithoutManifest(t *testing.T) {
 }
 
 // TestResolveIgnoresNonRankPrefixes 确认 step 目录下的杂项前缀不会被当成
-// 多余份：标记文件、临时名与不认识的名字都不参与集合比对（design 10.1「数据格式」）。
+// 多余份：标记文件、临时名与不认识的名字都不参与集合比对（design 8.1「数据格式」）。
 func TestResolveIgnoresNonRankPrefixes(t *testing.T) {
 	store := newFakeStore()
 	b := testBackend(store)
@@ -770,7 +770,7 @@ func TestResolveIgnoresNonRankPrefixes(t *testing.T) {
 	}
 }
 
-// TestResolveExtraRankRequestCost 把 D25 的成本钉住：干净 step 上枚举不多付
+// TestResolveExtraRankRequestCost 把 D135 的成本钉住：干净 step 上枚举不多付
 // 请求；出现多余候选前缀时按候选各付至多一次确认 GET，LIST 次数不变。
 func TestResolveExtraRankRequestCost(t *testing.T) {
 	costFor := func(withExtra bool) (gets, lists, maxExtra int) {

@@ -1,5 +1,5 @@
 // Package grpcmeta 把 Controller 经 gRPC metadata 传来的关联键写进 Agent 的
-// context logger（docs/8.1 §5 第 4 跳）。
+// context logger（docs/logging.md 的请求标识与跨进程主键一节（第 4 跳））。
 package grpcmeta
 
 import (

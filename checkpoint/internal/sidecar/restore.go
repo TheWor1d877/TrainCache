@@ -29,7 +29,7 @@ type restoreState struct {
 	step     int64
 }
 
-// restore 按 design 10.1「关键流程」与 10.2 D14 分三段恢复：
+// restore 按 design 8.1「关键流程」与 8.2 D133 分三段恢复：
 // RestoreDeadline 内密集重试；到点后每 RestoreSlowInterval 一轮慢速重试，
 // 每轮写一条 ERROR；到 RestoreGiveUpAfter 记 reason=restore_give_up 的 ERROR
 // 并返回 ErrRestoreGiveUp，让进程退出，不再无限重试。
@@ -125,7 +125,7 @@ func (s *Sidecar) restoreOnce(ctx context.Context, st *restoreState) error {
 	if err != nil {
 		return err
 	}
-	// 插件进程的 stderr 不接进日志，协议里也没有日志帧，所以 D25 的
+	// 插件进程的 stderr 不接进日志，协议里也没有日志帧，所以 D135 的
 	// reason=rank_beyond_world_size WARN 只能由这里基于两个插件同语义的
 	// MaxExtraRank 统一发出——两侧的行为与日志字段因此天然一致。
 	// 不带 step：latest 模式跨多个 step 枚举，多余份未必落在选中的 step 上。

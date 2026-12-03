@@ -14,7 +14,7 @@ import (
 	"traincache/core/cas"
 )
 
-// inotify_test.go:D49 inotify 兜底 OPEN → 指纹反查当前订单 → 纯消费位点推进。
+// inotify_test.go:D36 inotify 兜底 OPEN → 指纹反查当前订单 → 纯消费位点推进。
 
 // TestInotifyOpenAdvancesConsumeOnce:同一指纹的两次 OPEN 只有第一次真正推进消费位点
 // 并计 source=inotify,第二次因 consume 单调返回 false、不重复计数。
@@ -87,7 +87,7 @@ func openReadOnce(t *testing.T, path string) {
 	_ = f.Close()
 }
 
-// TestInotifySelfOpenFilteredEndToEnd:D49 self-open guard 端到端——collector 以
+// TestInotifySelfOpenFilteredEndToEnd:D36 self-open guard 端到端——collector 以
 // guard.SelfOpened 过滤 inotify 回调:
 //   - Agent 自打开(Mark)的 fp 触发 OPEN 后不推进 consume(热度照常 noteOpen);
 //   - 同一订单内未 Mark 的 fp 首次 OPEN 推进一次、再次 OPEN 因 consume 单调不重复推进。

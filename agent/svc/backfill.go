@@ -1,11 +1,11 @@
 package svc
 
-// backfill.go:读 miss 异步 demand(按需补块;D44)。
+// backfill.go:读 miss 异步 demand(按需补块;D33)。
 //
-// D44 契约:svc 收到 read_miss 后解析 dataset 归属(不要求索引命中,D60)→
+// D33 契约:svc 收到 read_miss 后解析 dataset 归属(不要求索引命中,D45)→
 // Catalog.Lookup → cas.Open:
 //   - 缺失(ErrNotFound/索引无条目/索引查询失败)→ demand:以最高优先级 P0 入队(reason=demand),
-//     按 D25 键直接回源,不依赖索引;
+//     按 D31 键直接回源,不依赖索引;
 //   - 损坏(ErrCorrupt)→ repair:Quarantine + RepairOne;
 //   - demand 与 prefetch 共用同一 Fetcher / single-flight 域;best-effort,不保证本次读前补齐。
 //
@@ -36,7 +36,7 @@ func (a *Agent) handleReadMissMeta(ref ordersource.ChunkRef, reason string, m Ho
 	if a.Metrics != nil {
 		a.Metrics.ObserveHookReadMiss(reason)
 	}
-	// 8.1 §4.2:read_miss 只进 60s 汇总与 Debug 明细,不逐帧写 Info;dataset/phase 与
+	// logging.md 的汇总行一节:read_miss 只进 60s 汇总与 Debug 明细,不逐帧写 Info;dataset/phase 与
 	// 命中打点同源(帧身份优先,缺省回退当前订单归属)。
 	if a.LogAgg != nil {
 		dataset := m.Dataset
@@ -72,7 +72,7 @@ func (a *Agent) backfill(ref ordersource.ChunkRef, m HookMeta) {
 	}
 	dataset, ok := a.resolveDataset(ref)
 	if !ok {
-		// 无 ring 订单且无已知 bundle:数据集归属都定不出来,D25 键无从拼接,记日志返回。
+		// 无 ring 订单且无已知 bundle:数据集归属都定不出来,D31 键无从拼接,记日志返回。
 		slog.Warn("backfill: 块引用无已知 dataset 归属,跳过补块",
 			append(hookMetaAttrs(m), "path", ref.Path, "chunk", ref.Chunk)...)
 		return
@@ -82,12 +82,12 @@ func (a *Agent) backfill(ref ordersource.ChunkRef, m HookMeta) {
 	b := a.Prefetch.bundleFor(dataset, nil)
 	entry, found, err := b.catalog.Lookup(ctx, ref.Path, ref.Chunk)
 	if err != nil || !found {
-		// 索引未命中/查询失败(含映射未加载):按缺失处理,P0 键由 D25 直接构造,不依赖索引(D60)。
+		// 索引未命中/查询失败(含映射未加载):按缺失处理,P0 键由 D31 直接构造,不依赖索引(D45)。
 		a.enqueueBackfillP0(dataset, ref)
 		return
 	}
 
-	a.markSelfOpen(entry.Fingerprint) // D49:本地命中探测打开
+	a.markSelfOpen(entry.Fingerprint) // D36:本地命中探测打开
 	br, err := a.CS.Open(entry.Fingerprint)
 	switch {
 	case err == nil:
@@ -103,7 +103,7 @@ func (a *Agent) backfill(ref ordersource.ChunkRef, m HookMeta) {
 	}
 }
 
-// repairBackfillCorrupt 执行 repair 坏块修复(D44):Quarantine + Rescan.RepairOne。
+// repairBackfillCorrupt 执行 repair 坏块修复(D33):Quarantine + Rescan.RepairOne。
 func (a *Agent) repairBackfillCorrupt(ctx context.Context, dataset string, fp cas.Fingerprint, ref ordersource.ChunkRef, m HookMeta) {
 	if err := a.CS.Quarantine(fp); err != nil {
 		slog.Warn("backfill: 隔离坏块失败",

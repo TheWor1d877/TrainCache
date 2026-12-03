@@ -94,7 +94,7 @@ func TestLoadPrefixes(t *testing.T) {
 		t.Fatalf("Commit: %v", err)
 	}
 
-	// 分片边界与预期一致；manifest 序列化含 min_path/max_path 字段名（D22 冻结 JSON 名）。
+	// 分片边界与预期一致；manifest 序列化含 min_path/max_path 字段名（D15 冻结 JSON 名）。
 	_, m := currentSnapshot(t, env.store, dataset)
 	if len(m.Shards) != 3 {
 		t.Fatalf("manifest shards = %d, want 3", len(m.Shards))

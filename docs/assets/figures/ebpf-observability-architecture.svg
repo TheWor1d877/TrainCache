@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="800" viewBox="0 0 1480 800" role="img" aria-labelledby="title desc" font-family="'Noto Sans CJK SC','Inter',sans-serif">
+  <title id="title">eBPF 观测工具架构总览</title>
+  <desc id="desc">内核侧探针把块 I/O、缺页与页缓存事实写进内核 map，用户态二进制从 ringbuf 收事件、周期拉取聚合表，按设备与 inode 求出预读无效比例，把指标文件与本轮身份写进产物目录，终端打印本轮摘要；被观测读负载产生的事件经探针进入这条链路，工具不干预负载。</desc>
+  <defs>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4F46E5"/></marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0D9488"/></marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#BE123C"/></marker>
+    <style>
+      text{font-synthesis:none;}
+      .zone{font-size:15px;font-weight:700;fill:#0F172A;}
+      .zone-sub{font-size:11.5px;font-weight:500;fill:#64748B;}
+      .card-title{font-size:14px;font-weight:700;fill:#0F172A;}
+      .card-body{font-size:11.5px;font-weight:500;fill:#64748B;}
+      .halo{fill:none;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round;}
+      .label{font-size:11.5px;font-weight:600;fill:#334155;}
+      .main{fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;}
+      .side{fill:none;stroke:#BE123C;stroke-width:1;stroke-dasharray:5 4;stroke-linecap:round;stroke-linejoin:round;}
+      .side-teal{fill:none;stroke:#0D9488;stroke-width:1;stroke-dasharray:5 4;stroke-linecap:round;stroke-linejoin:round;}
+    </style>
+  </defs>
+
+  <rect width="1480" height="800" fill="#FFFFFF"/>
+
+  <g id="zones">
+    <rect x="36" y="36" width="430" height="500" rx="13" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1.3"/>
+    <rect x="52" y="50" width="4" height="15" rx="2" fill="#0284C7"/>
+    <text x="66" y="62" class="zone">① 内核侧探针</text>
+    <text x="66" y="80" class="zone-sub">只记录事实，不做配对与归因</text>
+
+    <rect x="520" y="36" width="420" height="500" rx="13" fill="#EEF0FF" stroke="#C7D2FE" stroke-width="1.3"/>
+    <rect x="536" y="50" width="4" height="15" rx="2" fill="#4F46E5"/>
+    <text x="550" y="62" class="zone">② 内核 map</text>
+    <text x="550" y="80" class="zone-sub">配对表、聚合表、事件通道与过滤集合</text>
+
+    <rect x="1004" y="36" width="440" height="500" rx="13" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.3"/>
+    <rect x="1020" y="50" width="4" height="15" rx="2" fill="#0D9488"/>
+    <text x="1034" y="62" class="zone">③ 用户态二进制</text>
+    <text x="1034" y="80" class="zone-sub">traintrace 收事件、配对、算指标、写产物</text>
+
+    <rect x="36" y="586" width="1408" height="170" rx="13" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1.3"/>
+    <rect x="52" y="600" width="4" height="15" rx="2" fill="#BE123C"/>
+    <text x="66" y="612" class="zone">④ 被观测负载与产物</text>
+    <text x="66" y="630" class="zone-sub">负载产生块 I/O 与缺页事件，产物目录接收本轮指标</text>
+  </g>
+
+  <g id="probes">
+    <rect x="60" y="104" width="382" height="96" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="78" y="132" class="card-title">块 I/O 探针</text>
+    <text x="78" y="158" class="card-body">block_rq_issue 记请求起点</text>
+    <text x="78" y="180" class="card-body">block_rq_complete 算延迟</text>
+
+    <rect x="60" y="212" width="382" height="96" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="78" y="240" class="card-title">缺页探针</text>
+    <text x="78" y="266" class="card-body">kprobe handle_mm_fault 记进入时刻</text>
+    <text x="78" y="288" class="card-body">kretprobe 读 VM_FAULT_MAJOR 位</text>
+
+    <rect x="60" y="320" width="382" height="96" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="78" y="348" class="card-title">页缓存探针</text>
+    <text x="78" y="374" class="card-body">三个 filemap tracepoint</text>
+    <text x="78" y="396" class="card-body">读 s_dev、ino、index 与 order</text>
+
+    <rect x="60" y="428" width="382" height="96" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="78" y="456" class="card-title">时钟与身份</text>
+    <text x="78" y="482" class="card-body">每条事件带单调时钟时间戳</text>
+    <text x="78" y="504" class="card-body">发起进程的 cgroup id 与 pid</text>
+  </g>
+
+  <g id="maps">
+    <rect x="544" y="104" width="372" height="96" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="562" y="132" class="card-title">请求配对表 rq_start</text>
+    <text x="562" y="158" class="card-body">LRU hash，键是设备与起始扇区</text>
+    <text x="562" y="180" class="card-body">值是 issue 时刻</text>
+
+    <rect x="544" y="212" width="372" height="96" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="562" y="240" class="card-title">聚合表 blk_hist 与 fault_agg</text>
+    <text x="562" y="266" class="card-body">blk_hist 按 CPU 存 log2 延迟直方图</text>
+    <text x="562" y="288" class="card-body">fault_agg 按 cgroup 与 pid 累加</text>
+
+    <rect x="544" y="320" width="372" height="96" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="562" y="348" class="card-title">事件通道 rb 与 rb_drop</text>
+    <text x="562" y="374" class="card-body">ringbuf 承载页缓存事件</text>
+    <text x="562" y="396" class="card-body">交付失败时 rb_drop 计数</text>
+
+    <rect x="544" y="428" width="372" height="96" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="562" y="456" class="card-title">过滤集合 watch_dev 与 watch_cgroup</text>
+    <text x="562" y="482" class="card-body">只收被观测缓存盘与被观测 cgroup</text>
+    <text x="562" y="504" class="card-body">探针入口比对后放行</text>
+  </g>
+
+  <g id="userspace">
+    <rect x="1028" y="104" width="392" height="96" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="1046" y="132" class="card-title">参数与设备解析</text>
+    <text x="1046" y="158" class="card-body">解析 --dev、--cgroup、--pid</text>
+    <text x="1046" y="180" class="card-body">把设备名转成内核 dev_t</text>
+
+    <rect x="1028" y="212" width="392" height="96" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="1046" y="240" class="card-title">装载与轮询</text>
+    <text x="1046" y="266" class="card-body">装载探针，逐个 attach</text>
+    <text x="1046" y="288" class="card-body">ring_buffer__poll 收事件</text>
+
+    <rect x="1028" y="320" width="392" height="96" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="1046" y="348" class="card-title">配对与归因</text>
+    <text x="1046" y="374" class="card-body">按设备与 inode 求页区间差</text>
+    <text x="1046" y="396" class="card-body">归因偏移只标注不改记</text>
+
+    <rect x="1028" y="428" width="392" height="96" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="1046" y="456" class="card-title">输出</text>
+    <text x="1046" y="482" class="card-body">写 metrics.json 与 manifest.json</text>
+    <text x="1046" y="504" class="card-body">终端打印本轮摘要</text>
+  </g>
+
+  <g id="load">
+    <rect x="60" y="650" width="660" height="88" rx="10" fill="#FFFFFF" stroke="#BE123C" stroke-width="1.2"/>
+    <text x="78" y="678" class="card-title">被观测读负载</text>
+    <text x="78" y="704" class="card-body">训练 Pod 或宿主机读进程</text>
+    <text x="78" y="726" class="card-body">块 I/O 与缺页事件由它产生，工具不干预</text>
+
+    <rect x="756" y="650" width="664" height="88" rx="10" fill="#FFFFFF" stroke="#BE123C" stroke-width="1.2"/>
+    <text x="774" y="678" class="card-title">产物目录</text>
+    <text x="774" y="704" class="card-body">metrics.json 存本轮指标</text>
+    <text x="774" y="726" class="card-body">manifest.json 存本轮身份与过滤集合</text>
+  </g>
+
+  <g id="flows">
+    <path class="main" d="M 466 152 L 520 152" stroke="#4F46E5" marker-end="url(#arrow-indigo)"/>
+    <text x="493" y="143" class="halo" stroke="#FFFFFF" text-anchor="middle">写入事实</text>
+    <text x="493" y="143" class="label" text-anchor="middle">写入事实</text>
+
+    <path class="main" d="M 940 152 L 1004 152" stroke="#4F46E5" marker-end="url(#arrow-indigo)"/>
+    <text x="972" y="143" class="halo" stroke="#FFFFFF" text-anchor="middle">ringbuf 事件</text>
+    <text x="972" y="143" class="label" text-anchor="middle">ringbuf 事件</text>
+
+    <path class="side-teal" d="M 1004 392 L 940 392" marker-end="url(#arrow-teal)"/>
+    <text x="972" y="383" class="halo" stroke="#FFFFFF" text-anchor="middle">拉取聚合表</text>
+    <text x="972" y="383" class="label" text-anchor="middle">拉取聚合表</text>
+
+    <path class="main" d="M 1224 524 L 1224 650" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="1236" y="566" class="halo" stroke="#FFFFFF">写指标文件与本轮身份</text>
+    <text x="1236" y="566" class="label">写指标文件与本轮身份</text>
+
+    <path class="side" d="M 60 694 L 20 694 L 20 152 L 60 152" marker-end="url(#arrow-rose)"/>
+    <text x="14" y="423" class="halo" stroke="#FFFFFF" text-anchor="middle" transform="rotate(-90 14 423)">产生块 I/O 与缺页事件</text>
+    <text x="14" y="423" class="label" text-anchor="middle" transform="rotate(-90 14 423)">产生块 I/O 与缺页事件</text>
+
+    <path class="main" d="M 1224 200 L 1224 212" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="1236" y="207" class="halo" stroke="#ECFDF5">装载探针</text>
+    <text x="1236" y="207" class="label">装载探针</text>
+
+    <path class="main" d="M 1224 308 L 1224 320" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="1236" y="315" class="halo" stroke="#ECFDF5">收齐事件</text>
+    <text x="1236" y="315" class="label">收齐事件</text>
+
+    <path class="main" d="M 1224 416 L 1224 428" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="1236" y="423" class="halo" stroke="#ECFDF5">算出指标</text>
+    <text x="1236" y="423" class="label">算出指标</text>
+  </g>
+</svg>

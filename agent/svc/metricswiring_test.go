@@ -160,7 +160,7 @@ func TestMetricsSingleflightMergedOnlyWaiters(t *testing.T) {
 	}
 }
 
-// TestMetricsDatasetFromBlockKey:D25 键 → dataset,非法布局忽略。
+// TestMetricsDatasetFromBlockKey:D31 键 → dataset,非法布局忽略。
 func TestMetricsDatasetFromBlockKey(t *testing.T) {
 	cases := []struct {
 		key     string

@@ -58,7 +58,7 @@ func reportTime(resp *agentpb.PreheatStatus, now time.Time) *metav1.Time {
 }
 
 // normalizeFanout is the controller-side view of spec.preheatFanout: zero
-// means the single-node default, matching gwaa.Compute (docs/7.1-design.md《GWAA 分配》, docs/7.2 D38).
+// means the single-node default, matching gwaa.Compute (docs/7.1-design.md《GWAA 分配》, docs/7.2 D88).
 func normalizeFanout(fanout int32) int32 {
 	if fanout <= 0 {
 		return 1
@@ -67,7 +67,7 @@ func normalizeFanout(fanout int32) int32 {
 }
 
 // normalizeFanoutMin is the controller-side view of spec.preheatFanoutMin:
-// zero or a negative value means the single-node lower bound (D39).
+// zero or a negative value means the single-node lower bound (D89).
 func normalizeFanoutMin(fanoutMin int32) int32 {
 	if fanoutMin <= 0 {
 		return 1

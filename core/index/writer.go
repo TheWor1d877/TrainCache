@@ -28,7 +28,7 @@ func NewWriter(store objectstore.Store, cs *cas.Store, cfg Config) *Writer {
 }
 
 // Delete 是一条删除描述：Path 必填；Chunk >= 0 只删该 path 的这一块，
-// Chunk == -1 删该 path 的全部块（D33）。
+// Chunk == -1 删该 path 的全部块（D24）。
 //
 // 删除不产生 tombstone、不原地修改任何对象：commitOnce 本就把全量现存条目重新物化为
 // 新快照，"删除"只是"新快照里没带上它"（design.md《提交》的删除语义）。dels 中的重复描述
@@ -43,7 +43,7 @@ type Delete struct {
 // 读 CURRENT → 读当前 manifest+受影响分片 → 合并重排（分片 ≤ MaxEntriesPerShard 条，
 // 未变更分片物理复用同一对象键）→ 上传新分片与新 manifest（独立键，未提交不可见）→
 // 验证（分片指纹、manifest 完整）→ PutIfMatch 更新 CURRENT（内容 "<snapID> <manifestFP8>"，
-// expectedETag = MD5(期望的旧 CURRENT 内容)）→ 冲突则重读最新快照重试。
+// expectedETag = MD3(期望的旧 CURRENT 内容)）→ 冲突则重读最新快照重试。
 // 新块本身（步骤 1）由调用方先行经 cas.Put / fetch.Fetch 落盘，Commit 负责索引侧。
 //
 // 条件提交冲突（objectstore.ErrConflict）时完整重走一次"读最新状态 → 合并 → 构建 →
@@ -56,7 +56,7 @@ func (w *Writer) Commit(ctx context.Context, dataset string, entries []Entry) (s
 }
 
 // CommitChanges 是 Commit 的扩展形态：puts 与 dels 可同时出现（改名 = put 新 + delete 旧）。
-// 合并规则：new = filter(old, dels) ∪ puts，同 (path, chunk) 冲突时 puts 赢（D33、
+// 合并规则：new = filter(old, dels) ∪ puts，同 (path, chunk) 冲突时 puts 赢（D24、
 // design.md《提交》的合并规则）——dels 只过滤现有条目，随后叠加的 puts 始终生效。
 //
 // 其余流程（排序、切分、未变更分片物理复用、验证、PutIfMatch、冲突重试）与 Commit 逐字
@@ -212,7 +212,7 @@ func (w *Writer) commitOnce(ctx context.Context, dataset string, puts []Entry, d
 	refs := make([]ShardRef, 0, len(shards))
 	var uploads []upload
 	for _, sh := range shards {
-		// MinPath/MaxPath 恒按本次构建的分片内容填充（D22）：命中复用（内容指纹相同）时
+		// MinPath/MaxPath 恒按本次构建的分片内容填充（D15）：命中复用（内容指纹相同）时
 		// 重算值与旧值一致，同时覆盖旧 manifest 可能缺失的字段。
 		if old, ok := oldShards[sh.fp]; ok {
 			refs = append(refs, ShardRef{

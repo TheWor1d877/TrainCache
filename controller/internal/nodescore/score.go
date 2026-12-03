@@ -4,7 +4,7 @@ package nodescore
 
 import "math"
 
-// Params is one Pod's scoring window. K_i comes from PodDetail.K (D25), H and
+// Params is one Pod's scoring window. K_i comes from PodDetail.K (D77), H and
 // C come from spec.score. The platform segment is min(K, C) chunks long; the
 // decay segment is [min(K, C), C) with weight 0.5^((i-K)/H).
 type Params struct {

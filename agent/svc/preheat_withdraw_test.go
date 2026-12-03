@@ -1,6 +1,6 @@
 package svc
 
-// preheat_withdraw_test.go:D62 取消即撤回。
+// preheat_withdraw_test.go:D47 取消即撤回。
 //
 // 宽预热的落选节点被 Cancel 时,窗口里多数块并不在预取队列里——调度协程出队不设额度
 // 门,瞬间就把它们交给抓取 goroutine;真正的积压在 core fetch 的准入排队 chan 上

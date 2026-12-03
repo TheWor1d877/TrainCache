@@ -396,7 +396,7 @@ func (c *cli) lsSnapshots(store objectstore.Store, dataset string) error {
 	return nil
 }
 
-// lsEntries 经 index.Catalog.List 枚举条目（design.md《读侧加载》）：List 自己读 CURRENT、按 D22
+// lsEntries 经 index.Catalog.List 枚举条目（design.md《读侧加载》）：List 自己读 CURRENT、按 D15
 // 相关性判定只下载必要的索引分片，所以无需先 Refresh。输出每行
 // "<path> <chunk> <size> <fp>"；--limit n（n>0）只保留已排序结果的前 n 条。
 func (c *cli) lsEntries(store objectstore.Store, dataset string) error {
@@ -512,7 +512,7 @@ func snapshotIDs(prefix string, keys []string) []string {
 	return snapIDs
 }
 
-// readCurrent 读取并解析 dataset/<ds>/CURRENT（内容 "<snapID> <manifestFP8>"，D8），
+// readCurrent 读取并解析 dataset/<ds>/CURRENT（内容 "<snapID> <manifestFP8>"，D6），
 // 返回当前快照 ID。CURRENT 里的 manifestFP8 本 CLI 不用：指纹校验链由 index.Catalog
 // 在下载分片时走完整（stat 的条目级总量正是要经它取）。
 // 对象不存在时错误里保留 objectstore.ErrNotFound（errors.Is 可判），调用方据此区分

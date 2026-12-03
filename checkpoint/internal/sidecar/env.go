@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// 环境变量名（design 10.1「准入契约」、「部署与配置」与任务约定冻结）。
+// 环境变量名（design 8.1「准入契约」、「部署与配置」与任务约定冻结）。
 const (
 	envTaskID             = "TASK_ID"
 	envRank               = "RANK"
@@ -59,7 +59,7 @@ func FromEnv() (Options, error) {
 		TaskID:    taskID,
 		Rank:      rank,
 		WorldSize: worldSize,
-		// 准入按 D26 注入 JOB（owner Job 名）；裸 Pod 时为空串。
+		// 准入按 D136 注入 JOB（owner Job 名）；裸 Pod 时为空串。
 		// 空串是合法取值，不设默认值也不报错，日志字段仍要出现。
 		Job:       envString(envJob, ""),
 		TaskDir:   taskDir,
@@ -93,7 +93,7 @@ func FromEnv() (Options, error) {
 		}
 		opts.CheckpointStep = &step
 	}
-	// 恢复放弃期限（D14）。cmd 的装配序不合并这个键，值由这里直接读；
+	// 恢复放弃期限（D133）。cmd 的装配序不合并这个键，值由这里直接读；
 	// 「必须大于 RESTORE_DEADLINE」由 New 判定——恢复期限在 New 之前才
 	// 合并进 Options，这里看不到它。
 	if opts.RestoreGiveUpAfter, err = envPositiveDuration(envRestoreGiveUpAfter, DefaultRestoreGiveUpAfter); err != nil {

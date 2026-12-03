@@ -213,7 +213,7 @@ func ApplyPlacement(ctx context.Context, rpc PreheatRPC, log *slog.Logger, in Pl
 			"generation", in.Task.Generation,
 		}
 		// 每个 task_id 的 RPC 都带上本次 reconcile 的 request_id 与自己的
-		// task/generation（docs/8.1 §5 第 4 跳）。
+		// task/generation（docs/logging.md 的请求标识与跨进程主键一节（第 4 跳））。
 		callCtx := corelog.WithRequestMeta(ctx, "", taskID, uint64(in.Task.Generation))
 		var callErr error
 		switch action.Kind {
@@ -291,7 +291,7 @@ func ApplyPlacement(ctx context.Context, rpc PreheatRPC, log *slog.Logger, in Pl
 // round (re)created or resized a task on, as long as the RPC reached the Agent.
 // A resubmit makes the Agent restart the task with seq 1; without the reset the
 // mark keeps discarding that node's reports as stale and the gate stops seeing
-// progress it is really making (docs/7.1-design.md《分配与下发差异》, docs/7.2 D46).
+// progress it is really making (docs/7.1-design.md《分配与下发差异》, docs/7.2 D96).
 func (r *Reconciler) dropResubmittedMarks(task *traincachev1alpha1.WarmupTask, applied PlacementApplyResult) {
 	for _, action := range applied.Actions {
 		if action.Kind != ActionSubmit && action.Kind != ActionUpdate {
@@ -339,7 +339,7 @@ func placementWindow(windows [][]*agentpb.ChunkRef, index int32) ([]*agentpb.Chu
 
 // logPlacementChange records the fanout log points: top-K assignment
 // changes, rounds, per-Pod warm-node counts, the adaptive fanout decisions and
-// the non-convergence fallback reason (docs/7.1-design.md《日志》, docs/7.2 D39).
+// the non-convergence fallback reason (docs/7.1-design.md《日志》, docs/7.2 D89).
 func logPlacementChange(log *slog.Logger, taskKey string, placement gwaa.Output, fanoutMax, fanoutMin int32, actions []PlacementAction) {
 	assign := assignmentView(placement.Assignment)
 	warmCounts := formatWarmNodeCounts(placement.Assignment)

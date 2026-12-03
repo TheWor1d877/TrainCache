@@ -107,7 +107,7 @@ func (c *Collector) Sweep(ctx context.Context, dataset string) (removedObjects i
 		}
 	}
 
-	// 读取全部 protected 快照的 manifest 与分片：得到活对象键集合（D18 完整键，
+	// 读取全部 protected 快照的 manifest 与分片：得到活对象键集合（D14 完整键，
 	// 未变更分片跨快照复用）。分片内容必须重算指纹校验（ErrInvalidShard 时不删
 	// 任何东西），否则损坏的分片会让它引用的对象被误判为可删。
 	liveKeys := map[string]struct{}{CurrentKey(dataset): {}}

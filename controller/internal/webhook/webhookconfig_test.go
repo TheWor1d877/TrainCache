@@ -52,7 +52,7 @@ func TestCheckpointWebhookContract(t *testing.T) {
 	if wh.ClientConfig.Service == nil || wh.ClientConfig.Service.Path == nil || *wh.ClientConfig.Service.Path != MutateCheckpointPath {
 		t.Fatalf("service config = %#v", wh.ClientConfig.Service)
 	}
-	// D24：选择器只按 label 键是否存在匹配，值是每个任务的 ConfigMap 名，
+	// D66：选择器只按 label 键是否存在匹配，值是每个任务的 ConfigMap 名，
 	// 不可枚举，限定取值会让写错值的 Pod 静默绕过 webhook。
 	if wh.ObjectSelector == nil ||
 		len(wh.ObjectSelector.MatchLabels) != 0 ||

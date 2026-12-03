@@ -200,7 +200,7 @@ func TestCommitChangesDeleteRemovesFromNewSnapshotOnly(t *testing.T) {
 }
 
 // TestCommitChangesDeleteAllChunksOfPath：Chunk == -1 删该 path 的全部块、其余 path 不受
-// 影响（D33）；同 path 的重复描述（-1 与指定块并存）合法且坍缩为同一结果。
+// 影响（D24）；同 path 的重复描述（-1 与指定块并存）合法且坍缩为同一结果。
 func TestCommitChangesDeleteAllChunksOfPath(t *testing.T) {
 	ctx := context.Background()
 	env := newTestEnv(t)

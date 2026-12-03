@@ -28,7 +28,7 @@ rules:
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["get", "list", "watch", "patch", "update"]
-  # Node annotations carry the per-task score written at gate release (D49,
+  # Node annotations carry the per-task score written at gate release (D99,
   # docs/7.1-design.md《Pod 分数注解》). Kubernetes RBAC cannot scope update to annotations only.
   # Other components (webhook, scheduler) keep Nodes read-only.
   - apiGroups: [""]

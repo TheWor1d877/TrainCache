@@ -13,7 +13,7 @@ import (
 //
 // Accessible is DataSet.status.accessibleNodes: the resolved
 // traincache.io/s3-access=true set, optionally narrowed by
-// spec.accessibleNodeSelector (D30). The filter only reads; it never writes
+// spec.accessibleNodeSelector (D80). The filter only reads; it never writes
 // Nodes.
 type FilterInput struct {
 	Nodes      []corev1.Node

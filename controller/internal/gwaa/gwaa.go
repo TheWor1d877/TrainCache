@@ -8,11 +8,11 @@
 //
 // Placement splits into two steps. First each unit gets a deterministic
 // target set within [FanoutMin, Fanout], chosen from the window cache
-// distribution (docs/7.2 D39). Then claims, conflict adjudication, top-up and
+// distribution (docs/7.2 D89). Then claims, conflict adjudication, top-up and
 // out-of-target fallback run only inside that target set. Target-set ordering
 // is deterministic (c_ij descending, node name ascending); ties during
 // assignment are still broken through the injected *rand.Rand, so a fixed seed
-// reproduces the same placement (D32).
+// reproduces the same placement (D82).
 package gwaa
 
 import (
@@ -84,11 +84,11 @@ type Input struct {
 	Fanout int32
 
 	// FanoutMin is the lower bound on the number of preheat nodes each Pod
-	// claims (docs/7.2 D39). Zero or negative means 1; Compute rejects a normalized
+	// claims (docs/7.2 D89). Zero or negative means 1; Compute rejects a normalized
 	// minimum larger than the normalized maximum.
 	FanoutMin int32
 
-	// Held is the in-register set for the D45 hysteresis (docs/7.1-design.md《GWAA 分配》):
+	// Held is the in-register set for the D95 hysteresis (docs/7.1-design.md《GWAA 分配》):
 	// podIndex -> nodes whose preheat task this Agent confirmed it is still
 	// running this round. A held node that remains feasible and within the
 	// retention line keeps its place in the target set, so lockstep progress
@@ -568,7 +568,7 @@ func memberBounds(pods []int32, fanout, fanoutMin int32) (unitMin, unitMax int32
 
 // planUnit fills the deterministic target set and the claim orders from the
 // per-node readiness aggregate. It implements docs/7.1-design.md《GWAA 分配》steps 1-9 plus the
-// D45 hysteresis over held.
+// D95 hysteresis over held.
 //
 // target is ordered by c_ij descending and node name ascending, independent of
 // the input node order and of the RNG. pref keeps the injected RNG for equal
@@ -669,7 +669,7 @@ func planUnit(u *unit, nodes []node, fullPref []int, held map[int]struct{}, unit
 	}
 }
 
-// keepHeld applies the D45 hysteresis (docs/7.1-design.md《GWAA 分配》): a node the Agent reports
+// keepHeld applies the D95 hysteresis (docs/7.1-design.md《GWAA 分配》): a node the Agent reports
 // as still running this round keeps its place in the target set while it is
 // feasible and within the retention line, displacing the lowest-ranked member
 // that is not itself held. Without it the wide preheat's lockstep progress makes

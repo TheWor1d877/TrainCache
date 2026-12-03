@@ -109,7 +109,7 @@ func TestCatalogSnapID(t *testing.T) {
 }
 
 // TestRefreshManifest 覆盖：无同快照非空映射时成功切换、entries 为空、snapID/shards
-// 正确且回调触发；snapID 未变且 entries 非空时为空操作（不清空、不回调，D60 防线）；
+// 正确且回调触发；snapID 未变且 entries 非空时为空操作（不清空、不回调，D34 防线）；
 // 失败时旧映射保持、OnSnapshotChange 不再调用；回调 panic 不向调用方传播。
 func TestRefreshManifest(t *testing.T) {
 	ctx := context.Background()
@@ -166,7 +166,7 @@ func TestRefreshManifest(t *testing.T) {
 		t.Fatalf("Refresh with panicking callback = %v, want nil", err)
 	}
 
-	// 防线（D60）：同快照且现有映射非空 → 空操作，entries/回调都不动。
+	// 防线（D34）：同快照且现有映射非空 → 空操作，entries/回调都不动。
 	if err := c.Refresh(ctx); err != nil {
 		t.Fatalf("Refresh (rebuild): %v", err)
 	}

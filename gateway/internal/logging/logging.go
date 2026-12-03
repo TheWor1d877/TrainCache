@@ -1,4 +1,4 @@
-// Package logging 初始化网关的结构化日志（design 9.1「日志与可观测性」；复用 core/logging 的处理器）。
+// Package logging 初始化网关的结构化日志（design 8.1「日志与可观测性」；复用 core/logging 的处理器）。
 //
 // 与 agent/internal/logging 同构：只做设级别、装处理器、注入
 // component/version/log_schema_version 三件事；脱敏、采样与动态级别全部复用
@@ -16,7 +16,7 @@ import (
 // output 是 JSON 输出目标。测试替换它捕获结构化输出；生产与 agentd 一样写 stderr。
 var output io.Writer = os.Stderr
 
-// logSchemaVersion 是公开日志字段的 schema 版本（docs/8.1 §3.1）；只增不改。
+// logSchemaVersion 是公开日志字段的 schema 版本（docs/logging.md 的公共字段契约一节.1）；只增不改。
 const logSchemaVersion = 1
 
 // New 构造绑定 component 与 version 的 JSON logger，并设为 slog.Default，
@@ -30,7 +30,7 @@ func New(component, version, level string) *slog.Logger {
 	lvl, _ := corelog.ParseLevel(level)
 	corelog.Level().Set(lvl)
 
-	// 采样包在脱敏外层：先判断是否值得写，再格式化与脱敏（8.1 §3.3）。
+	// 采样包在脱敏外层：先判断是否值得写，再格式化与脱敏（logging.md 的汇总行一节）。
 	// 网关是数据面，沿用 agent 的 200 行/秒、突发 400 额度。
 	sampler := corelog.NewAgentSampler(component)
 	handler := corelog.NewSamplingHandler(
