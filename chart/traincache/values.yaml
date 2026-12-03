@@ -10,23 +10,23 @@
 images:
   controllerManager:
     repository: ghcr.io/thewor1d877/traincache/controller-manager
-    tag: v0.9.4
+    tag: v0.9.3
     digest: ""
   webhook:
     repository: ghcr.io/thewor1d877/traincache/webhook
-    tag: v0.9.4
+    tag: v0.9.3
     digest: ""
   scheduler:
     repository: ghcr.io/thewor1d877/traincache/kube-scheduler
-    tag: v0.9.4
+    tag: v0.9.3
     digest: ""
   agent:
     repository: ghcr.io/thewor1d877/traincache/traincache-agentd
-    tag: v0.9.4
+    tag: v0.9.3
     digest: ""
   gateway:
     repository: ghcr.io/thewor1d877/traincache/traincache-gateway
-    tag: v0.9.4
+    tag: v0.9.3
     digest: ""
 
 manager:
@@ -55,7 +55,7 @@ webhook:
   # 注入训练 Pod 的 checkpointd sidecar 镜像。
   checkpointImage:
     repository: ghcr.io/thewor1d877/traincache/traincache-checkpointd
-    tag: v0.9.4
+    tag: v0.9.3
     digest: ""
 
 agent:

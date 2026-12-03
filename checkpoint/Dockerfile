@@ -15,7 +15,7 @@ FROM golang:1.26-alpine AS build
 
 # GOPROXY 默认 goproxy.cn,受限网络可用 --build-arg GOPROXY=https://proxy.golang.org,direct 覆盖。
 ARG GOPROXY=https://goproxy.cn,direct
-ARG VERSION=v0.9.4
+ARG VERSION=v0.9.3
 ENV CGO_ENABLED=0 \
     GOPROXY=${GOPROXY}
 

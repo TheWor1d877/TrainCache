@@ -9,7 +9,7 @@
 # images to their official short names.
 FROM golang:1.26-bookworm AS build
 ARG GOPROXY=https://goproxy.cn,direct
-ARG VERSION=v0.9.4
+ARG VERSION=v0.9.3
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=${GOPROXY}
 WORKDIR /src
 COPY go.work go.work.sum ./

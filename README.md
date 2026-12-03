@@ -80,7 +80,7 @@ Requirements: Kubernetes 1.28+, kubectl, openssl and an S3-compatible bucket. Re
 **1. Install the control plane.** Six images are pinned by digest: five deployment components plus the checkpoint sidecar image.
 
 ```bash
-curl -LO https://github.com/TheWor1d877/TrainCache/releases/download/v0.9.4/install.yaml
+curl -LO https://github.com/TheWor1d877/TrainCache/releases/download/v0.9.3/install.yaml
 kubectl apply -f install.yaml
 ```
 

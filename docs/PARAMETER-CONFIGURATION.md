@@ -107,7 +107,7 @@ namespace `traincache`，由 Agent DaemonSet 与网关 Deployment 用 `secretKey
 
 | 配置键 | 类型 | 默认值 | 生效范围 | 作用 |
 |---|---|---|---|---|
-| `checkpointImage` | 字符串 | `ghcr.io/thewor1d877/traincache/traincache-checkpointd:v0.9.4` | webhook | 注入训练 Pod 的 checkpointd 镜像；发布清单由渲染脚本改成本次发布的 digest；Pod 注解 `traincache.io/checkpoint-image` 或用户自己的 ConfigMap 键覆盖它 |
+| `checkpointImage` | 字符串 | `ghcr.io/thewor1d877/traincache/traincache-checkpointd:v0.9.3` | webhook | 注入训练 Pod 的 checkpointd 镜像；发布清单由渲染脚本改成本次发布的 digest；Pod 注解 `traincache.io/checkpoint-image` 或用户自己的 ConfigMap 键覆盖它 |
 
 ### Agent 环境变量
 
