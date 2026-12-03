@@ -11,7 +11,7 @@
 FROM golang:1.26-bookworm AS build
 
 ARG GOPROXY=https://goproxy.cn,direct
-ARG VERSION=v0.9.3
+ARG VERSION=v0.9.4
 
 ENV CGO_ENABLED=0 \
     GOTOOLCHAIN=local \
