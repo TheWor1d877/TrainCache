@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bench 唯一实验入口：九个族 + status。
+"""bench 唯一实验入口：十一个族 + status。
 
 族 ID 同时是子命令名、COND 的 family 取值与产物目录名（results/<族>/<格子>/）。
 一个格子由一个 COND 文件构成，格名即 COND 名；--rho、--rate、--group 与族专用选项
@@ -9,7 +9,7 @@
   compare        → compare/run_bench.py
   multiconsumer  → compare/run_bench.py（readers>1 时由其分派进 gateway_multi.py）
   chaos          → chaos/run.sh
-  其余六族      → experiments/run.py（由它按 load 字段选执行体）
+  其余八族      → experiments/run.py（由它按 load 字段选执行体）
 
 --dry-run 只打印计划（格名、COND 名、数据字节、缓存字节、rate、reps），不拉子进程、
 不碰集群。status 扫产物根与 COND 目录，按族打印完成格子数与总格子数。

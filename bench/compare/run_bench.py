@@ -103,7 +103,7 @@ D30/D32 接线（2026-10-25，rho 口径 2026-11-06）：
   python3 bench/compare/run_bench.py --rho 4 --rate 300 --group traincache-cold
   python3 bench/compare/run_bench.py --rho 4 --dry-run          # 开跑前核对本轮计划
   # --out-root 缺省是 bench/config.py 的 family_results_dir("compare")
-  # (~/tcd/bench/results/compare)，产物不落 repo 的当前工作目录。
+  # (数据层 results/compare)，产物不落 repo 的当前工作目录。
 
 环境变量（唯一口径集中在本文件顶部，模板/产物不各处写死）：
   RHO                    数据集字节 ÷ 缓存容量（缺省 4，即基线参考点）
@@ -3870,7 +3870,7 @@ def run_group(group, reps, out_csv, trace_json, trace_sha, substitute_for=""):
 def resolve_out_root(raw, family="compare"):
     """把 --out-root 落到数据层：相对路径按 RESULTS_DIR 展开。
 
-    产物一律实体写 ~/tcd/bench/results/<族>/<格子>/，不在 repo 内 mkdir；
+    产物一律实体写数据层 results/<族>/<格子>/，不在 repo 内 mkdir；
     绝对路径原样使用。缺省是该族的产物根。
     """
     if not raw:

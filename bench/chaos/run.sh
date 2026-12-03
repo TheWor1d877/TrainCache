@@ -10,7 +10,8 @@
 # 产物:
 #   $CHAOS_DATA_ROOT/<run-id>/<fault>/   每个故障的证据目录(命令回显/指标/断言)
 #   $CHAOS_DATA_ROOT/<run-id>/summary.txt 汇总:每个故障 PASS/FAIL + 观测到的指标值
-#   CHAOS_DATA_ROOT 默认 ~/tcd/chaos(共享数据层,只增不删;每轮新建 run-id 目录)
+#   CHAOS_DATA_ROOT 默认取 bench/config.py 的 DATA_ROOT 下的 chaos 子目录
+#     (共享数据层,只增不删;每轮新建 run-id 目录)
 #   run-id = UTC 时间戳 + 四位随机后缀(同一秒并发跑也不撞目录)
 #
 # 强制集(mandatory set)的口径:
@@ -24,7 +25,7 @@
 #   · 必须显式给 KUBECONFIG(环境变量)或 --kubeconfig <本轮副本>;不给就拒绝跑。
 #     装置不执行 kubectl config use-context,不动全局 ~/.kube/config。
 #   · 不删任何集群对象;minio_down 只 scale 副本数,PVC 与桶数据留着。
-#   · 共享数据层 ~/tcd 不做 rm -rf;每轮只新建目录。
+#   · 共享数据层不做 rm -rf;每轮只新建目录。
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../lib/common.sh
@@ -55,7 +56,7 @@ usage() {
   --fault NAME     只跑一个故障(注入 + 断言)
   --all            跑强制集:kill_agent netem_degrade netem_degrade_rate minio_down tamper_block stop_ordersrc
   --kubeconfig     本轮 kubeconfig 副本;不给则要求环境变量 KUBECONFIG
-  --data-root      证据根目录(默认 ~/tcd/chaos,即 $CHAOS_DATA_ROOT)
+  --data-root      证据根目录(缺省取 bench/config.py 的 DATA_ROOT 下的 chaos 子目录)
   --keep-run-dir   保留本轮 run-id 目录(默认也保留:数据层只增不删)
   -- <参数...>     其后参数原样透传给注入脚本(如 -- --timeout 60)
   --help           本用法

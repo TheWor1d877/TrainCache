@@ -9,7 +9,7 @@
 #      指向的每轮副本)。同机并行会话共用 ~/.kube/config,切 context 会把控制面
 #      打到别人的集群上(bench/scripts/ctrl_up.sh:61-85 同样只断言不切换)。
 #   2. 证据落新目录:每轮写 $CHAOS_DATA_ROOT/<run-id>/,只增不改;共享数据层
-#      (~/tcd)不删任何东西。
+#      (bench/config.py 的 DATA_ROOT)不删任何东西。
 set -euo pipefail
 
 CHAOS_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -212,7 +212,12 @@ chaos_run_id() {
   printf '%s-%s\n' "$(date -u +%Y%m%dT%H%M%SZ)" "${suffix:0:4}"
 }
 
-chaos_data_root() { printf '%s' "${CHAOS_DATA_ROOT:-$HOME/tcd/chaos}"; }
+chaos_data_root() {
+  local default_root
+  default_root="$(python3 "$CHAOS_REPO/bench/config.py" --sh DATA_ROOT 2>/dev/null)"
+  default_root="${default_root%/}/chaos"
+  printf '%s' "${CHAOS_DATA_ROOT:-$default_root}"
+}
 
 # 写结果键值文件(供 run.sh 读取)
 chaos_write_kv() {
