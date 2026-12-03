@@ -80,7 +80,7 @@ TrainCache 面向「数据要从远端拉、消费顺序能提前算出来、拉
 **1. 控制面安装。** 镜像按 digest 固定：
 
 ```bash
-curl -LO https://github.com/TheWor1d877/TrainCache/releases/download/v0.9.3/install.yaml
+curl -LO https://github.com/TheWor1d877/TrainCache/releases/download/v0.9.4/install.yaml
 kubectl apply -f install.yaml
 ```
 
