@@ -690,6 +690,33 @@ func TestReaderRemapOnFileGrowth(t *testing.T) {
 	})
 }
 
+// TestReaderRemapWhenMappingLags 映射落后于文件尺寸时读槽:重映射后读到该槽。
+// 复现写端"扩文件→提交头"与读端"先映射后读头"的交错:读端映射停在旧尺寸,
+// 头里的写序号已指向新槽,读槽必须重映射而不是判为暂不可读。
+// 判为暂不可读会让跳读路径把读位挪过这份订单,订单就此丢失。
+func TestReaderRemapWhenMappingLags(t *testing.T) {
+	fastPoll(t)
+	path := newRingPath(t)
+	w := newRingWriter(t, path, 1, 512, 4) // 初始文件仅 64+1 槽
+	r := newTestReader(t, path)
+
+	// 锁住读端:poll goroutine 不介入,写端扩文件后读端映射仍是旧尺寸。
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	o := testOrder("epoch-2", 2)
+	w.WriteRawSlot(2, mustMarshal(t, o)) // 槽 2 越界 → 写端扩文件
+	w.CommitSeq(2)                       // 提交头:写序号指向槽 2
+
+	h := ringHeader{generation: 1, writeSeq: 2, slotSize: 512, slotCount: 4}
+	order, _, out := r.readSlotLocked(h, 2)
+	if out != slotOK {
+		t.Fatalf("映射落后时读槽结果 = %v, want slotOK", out)
+	}
+	if order.StageID != "epoch-2" {
+		t.Fatalf("读到的订单阶段 = %q, want epoch-2", order.StageID)
+	}
+}
+
 // TestReaderFileRecreatedAfterDelete 删除 → Missing 标记;重建(新代际)→ 恢复读最新。
 func TestReaderFileRecreatedAfterDelete(t *testing.T) {
 	fastPoll(t)

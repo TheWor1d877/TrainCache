@@ -372,7 +372,12 @@ func (r *Reader) readSlotLocked(h ringHeader, seq int64) (ConsumeOrder, []byte, 
 	slotSize := int64(h.slotSize)
 	off := int64(ringHeaderSize) + ((seq-1)%int64(h.slotCount))*slotSize
 	if off+slotHeaderSize > int64(len(r.data)) {
-		return ConsumeOrder{}, nil, slotRetry // 映射未覆盖该槽(文件尚未长到位)
+		// 映射未覆盖该槽:本轮映射取自轮询开始时的文件尺寸,写端扩文件并提交头之后
+		// 会出现这种落后。头里的写序号所指槽一定已落在文件里(写端先扩文件后提交头),
+		// 文件已变长 → 重新映射后重读一次。
+		if !r.remapIfGrownLocked() || off+slotHeaderSize > int64(len(r.data)) {
+			return ConsumeOrder{}, nil, slotRetry // 映射未覆盖该槽(文件尚未长到位)
+		}
 	}
 	if gotSeq := int64(binary.LittleEndian.Uint64(r.data[off : off+8])); gotSeq != seq {
 		return ConsumeOrder{}, nil, slotRetry // 陈旧槽 / 写入未落定
@@ -523,6 +528,24 @@ func (r *Reader) remapLocked(size int64) {
 		return
 	}
 	r.data = data
+}
+
+// remapIfGrownLocked 重新 stat 当前 ring 文件:文件比当前映射长(写端已扩)→ 重新 mmap,
+// 返回是否重新映射。文件未变长、stat 失败或 mmap 失败时保持现有映射。
+func (r *Reader) remapIfGrownLocked() bool {
+	if r.f == nil {
+		return false
+	}
+	st, err := r.f.Stat()
+	if err != nil {
+		slog.Warn("ordersource: fstat ring 失败", "path", r.ringPath, "err", err)
+		return false
+	}
+	if st.Size() <= int64(len(r.data)) {
+		return false
+	}
+	r.remapLocked(st.Size())
+	return r.data != nil
 }
 
 // detachLocked 解除当前文件(munmap + 关 fd)并重置附着状态;坏头计数随新状态重新开始。
