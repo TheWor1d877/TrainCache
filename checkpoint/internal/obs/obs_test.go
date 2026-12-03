@@ -49,7 +49,7 @@ func TestFieldNames(t *testing.T) {
 	}
 }
 
-// TestJobKeepsEmptyValue 锁住 D26 的口径：裸 Pod 时 job 为空串，
+// TestJobKeepsEmptyValue 锁住 D136 的口径：裸 Pod 时 job 为空串，
 // 字段仍然出现，日志侧才能按「有字段但为空」判断该 Pod 不属于 Job。
 func TestJobKeepsEmptyValue(t *testing.T) {
 	attr := Job("")

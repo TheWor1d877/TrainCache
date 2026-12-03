@@ -15,7 +15,7 @@ import (
 	"traincache/core/objectstore"
 )
 
-// testEnv 是单测装置：mock objectstore + 临时目录 cas.Store（decisions.md D12）。
+// testEnv 是单测装置：mock objectstore + 临时目录 cas.Store（decisions.md D10）。
 type testEnv struct {
 	store *objectstore.Mock
 	cs    *cas.Store
@@ -40,7 +40,7 @@ func (env *testEnv) putBlock(t *testing.T, content string) cas.Fingerprint {
 	return fp
 }
 
-// newCatalogFor 构造绑定到指定数据集的 Catalog（D17：数据集经构造参数绑定）。
+// newCatalogFor 构造绑定到指定数据集的 Catalog（D13：数据集经构造参数绑定）。
 func newCatalogFor(t *testing.T, store objectstore.Store, cfg Config, dataset string) *Catalog {
 	t.Helper()
 	return NewCatalog(store, dataset, cfg)

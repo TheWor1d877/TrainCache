@@ -20,6 +20,12 @@
 
 # Changelog正文
 
+## [v0.9.4] - 2026-12-03
+
+### Fixed
+
+- Agent 订单读端在映射落后于文件尺寸时重新映射后重读该槽：写端扩文件并提交写序号与读端轮询交错时，读端不再把读位挪过这份订单，订单不再丢失。
+
 ## [v0.9.3] - 2026-11-15
 
 ### Changed
@@ -91,8 +97,8 @@
 
 ### Added
 
-- 新增 `traintrace`，单个静态二进制 eBPF 观测工具（源码在 `ebpfobs/`，产物 `ebpfobs/build/traintrace`）。它在被观测机器上采三类数：块 I/O 延迟直方图、major fault 次数与耗时、filemap 预读的进缓存页与被消费页。产物是 `metrics.json` 与 `manifest.json`，可拷到目标机直接跑，机器上不装 libbpf、不需要 Python。工具只读，不改动被观测进程、文件与缓存盘。参数与读法见 `docs/11.1-eBPF-tool-interfaces.md`、`docs/11.2-eBPF-tool-user-manual.md`。
-- bench 接入 `traintrace`：`bench/experiments/probe.py` 负责拉起与 SIGINT 收尾，train 形态由 `bench/experiments/run.py` 在负载步骤前调用，环境变量 `TRAINTRACE_PROBE`、`TRAINTRACE_BIN`、`TRAINTRACE_DEV`、`TRAINTRACE_CGROUP`、`TRAINTRACE_PID` 控制开关与过滤范围。dataset 形态另有 `bench/experiments/probe_dataset.py`，跑 COND 时可挂节点内探针。接入方式见 `docs/11.3-eBPF-bench-integration.md`。
+- 新增 `traintrace`，单个静态二进制 eBPF 观测工具（源码在 `ebpfobs/`，产物 `ebpfobs/build/traintrace`）。它在被观测机器上采三类数：块 I/O 延迟直方图、major fault 次数与耗时、filemap 预读的进缓存页与被消费页。产物是 `metrics.json` 与 `manifest.json`，可拷到目标机直接跑，机器上不装 libbpf、不需要 Python。工具只读，不改动被观测进程、文件与缓存盘。参数与读法见 `docs/10.1-eBPF-tool-interfaces.md`、`docs/10.2-eBPF-tool-user-manual.md`。
+- bench 接入 `traintrace`：`bench/experiments/probe.py` 负责拉起与 SIGINT 收尾，train 形态由 `bench/experiments/run.py` 在负载步骤前调用，环境变量 `TRAINTRACE_PROBE`、`TRAINTRACE_BIN`、`TRAINTRACE_DEV`、`TRAINTRACE_CGROUP`、`TRAINTRACE_PID` 控制开关与过滤范围。dataset 形态另有 `bench/experiments/probe_dataset.py`，跑 COND 时可挂节点内探针。接入方式见 `docs/10.3-eBPF-bench-integration.md`。
 - bench 新增探针开销对账：`bench/experiments/probe_overhead.py` 出两遍 `wait_s` P99 差值（主口径，单位 ms），并用 `total_fetch_bytes` 与 `hit_ratio_steady` 两列不变量判定两遍可比，两列超出容差时输出「不可比」，差值作废。dataset 形态用 `--form dataset`。
 
 ### Fixed
@@ -103,13 +109,13 @@
 
 ### Added
 
-- 网关把带 Range 的块 GET 改成按「键+区间」合并并落盘：同一区间的并发请求合并成一次回源，这一段的字节落进盘上的片段缓存，后来者从盘上读，不再回源。Agent 侧不改，区间边界由块大小算出来，各节点一致。契约见 `docs/9.1-design.md` 的网关 HTTP 契约与盘上布局两节、`docs/9.2-decisions.md` 的 D36 与 D37。
+- 网关把带 Range 的块 GET 改成按「键+区间」合并并落盘：同一区间的并发请求合并成一次回源，这一段的字节落进盘上的片段缓存，后来者从盘上读，不再回源。Agent 侧不改，区间边界由块大小算出来，各节点一致。契约见 `docs/8.1-design.md` 的网关 HTTP 契约与盘上布局两节、`docs/8.2-decisions.md` 的 D126 与 D127。
 - bench 新增进度速查脚本 `bench/scripts/progress.sh`：只读打印测量 Pod 状态、各 Pod 最后一条训练步、已跑完 Pod 的 `RESULT` 行、MinIO eth0 的限速档位、各格 `summary.csv` 的有效轮数与跑分日志尾部。用法见 `docs/4.4-bench-runbook.md` 的查跑分进度一节。
 - bench 装置新增「多读端直读」路径：读端数大于 1 且缓存容量显式为 0 时，测量 Pod 不经 agentd 块缓存，经 HTTP 直读 MinIO 桶根的分片，Pod 不挂缓存目录、订单目录与 hook socket。网关族 G0 臂（agent 块缓存关）走这条路径。装置见 `bench/compare/run_bench.py` 的 `_multi_direct` 与 `bench/compare/gateway_multi.py` 的 `_pod_spec`，口径见 `docs/4.2-bench-families.md` 的网关族一节。
 
 ### Fixed
 
-- 网关的 60 秒汇总日志行会被日志采样器的 60 秒去重丢掉：汇总行的五个去重维度（component、消息、节点、任务号、原因）每窗口都一样，窗口内的行直接丢弃。2026-11-08 网关族 G2 臂实测 8 个窗口里有 3 个没落进日志，回源最忙的那个窗口（约 2.1 GB）在其中，`summary.csv` 的 `gateway_gets`、`gateway_merged`、`gateway_bytes` 因此只对了一半。现在带 `aggregate=true` 标记的记录不进 60 秒去重，网关的汇总行带这个标记。契约见 `docs/8.1-design.md` 的级别与采样一节与 `docs/9.1-design.md` 的日志与可观测性一节。
+- 网关的 60 秒汇总日志行会被日志采样器的 60 秒去重丢掉：汇总行的五个去重维度（component、消息、节点、任务号、原因）每窗口都一样，窗口内的行直接丢弃。2026-11-08 网关族 G2 臂实测 8 个窗口里有 3 个没落进日志，回源最忙的那个窗口（约 2.1 GB）在其中，`summary.csv` 的 `gateway_gets`、`gateway_merged`、`gateway_bytes` 因此只对了一半。现在带 `aggregate=true` 标记的记录不进 60 秒去重，网关的汇总行带这个标记。契约见 `docs/logging.md` 的级别与采样一节与 `docs/logging.md` 的日志与可观测性一节。
 - 网关的直通路径读了源站的字节却不计入 60 秒汇总的 `bytes` 列，该列的口径是「从源站读入的字节」，直通用的是同一个源站。现在直通也走字节计数。
 - COND 写 `cache.enabled=false` 时装置不下发缓存容量，运行时按缺省 ρ=4 给 agentd 1 GiB：网关族 G0 臂名义上关掉 agent 块缓存，实际跑的是「无网关 + 1 GiB 缓存」，与 G1 塌成同一配置，消融轴失效，源站字节也落不到「4 读端各出一份」这个数。现在 `cache.enabled=false` 显式下发 `TRAINCACHE_CACHE_CAPACITY_BYTES=0`，多读端路径据此改走直读。装置见 `bench/experiments/cond.py` 的 `cond_to_env`。
 - 网关族文档里的源站字节地板从 1310 s 改成 1374 s（300 mbit 下 48 GiB 按字节换算），Pod 闸门取地板 × 2 = 2748 s，与装置自检的数一致。见 `docs/4.2-bench-families.md` 的网关族一节。
@@ -128,8 +134,8 @@
 
 ### Added
 
-- Agent 把每个块拆成 4 条 Range GET 并行取，拼成完整块后再算指纹落盘；网关收到带 Range 的块 GET 直接透传源站，不进在途合并表、不查磁盘缓存。开关进 ConfigMap `traincache-config`，键 `fetchRangeParallel`，默认 `"true"`，环境变量 `TRAINCACHE_FETCH_RANGE_PARALLEL`；关掉后每个块走一条整对象 GET。契约见 `docs/5.1-design.md`《下载编排》、`docs/9.0-s3-merge-gateway.md` 的 singleflight 合并一节。
-- 新增传输压缩开关 `objstoreCompression`（默认 `"false"`），Agent 与网关共同读取，环境变量 `TRAINCACHE_OBJSTORE_COMPRESSION`。打开后 S3 客户端向源站声明 gzip，传输层解压后交给上层的是原始字节；带 Range 的请求不参与协商。训练数据多为已压缩格式，默认关闭。契约见 `docs/9.1-design.md` §5.3。
+- Agent 把每个块拆成 4 条 Range GET 并行取，拼成完整块后再算指纹落盘；网关收到带 Range 的块 GET 直接透传源站，不进在途合并表、不查磁盘缓存。开关进 ConfigMap `traincache-config`，键 `fetchRangeParallel`，默认 `"true"`，环境变量 `TRAINCACHE_FETCH_RANGE_PARALLEL`；关掉后每个块走一条整对象 GET。契约见 `docs/5.1-design.md`《下载编排》、`docs/8.0-s3-merge-gateway.md` 的 singleflight 合并一节。
+- 新增传输压缩开关 `objstoreCompression`（默认 `"false"`），Agent 与网关共同读取，环境变量 `TRAINCACHE_OBJSTORE_COMPRESSION`。打开后 S3 客户端向源站声明 gzip，传输层解压后交给上层的是原始字节；带 Range 的请求不参与协商。训练数据多为已压缩格式，默认关闭。契约见 `docs/8.1-design.md` §5.3。
 - bench 新增并行下载族 `rangepar`：轴是链路条件档位，档内两臂只切 Range 并行开关。四档是单流不限、单流 32 mbit、单流 16 mbit、高时延加丢包，单流上限由 qdisc 的 fq maxrate 给出。8 个 COND、24 跑。装置侧 `bench/scripts/tc_apply.sh` 增加 fq maxrate 与 netem 丢包两种形态，`bench/scripts/ctrl_up.sh` 增加 `fetchRangeParallel` 的下发。族定义见 `docs/4.2-bench-families.md` 的并行下载族一节，判据见 `docs/4.3-bench-metrics-and-decisions.md` 的按族的判据一节。
 - 出图补上混沌族、端到端族与并行下载族三族：`bench/experiments/plot_families.py` 新增 `chaos-results`、`e2e-makespan`、`e2e-read-errors`、`rangepar-makespan`、`rangepar-speedup` 五张图，中英各一套。混沌族读各轮目录下的 `summary.txt` 取 PASS/FAIL 计数，不读 `summary.csv`。图名与口径见 `docs/4.4-bench-runbook.md` 的出图一节。
 - bench 端到端族补上 checkpoint 续跑能力：`bench/scripts/load_train.py` 新增 `--checkpoint-dir`、`--interrupt-after-epoch`、`--resume`，checkpoint 存已完成 epoch 的逐步记录、每 epoch 汇总与跨段时刻；`bench/experiments/run.py` 新增 e2e 两阶段编排，三个场景是断点续跑、换数据版本后恢复、训练进程与 agentd 同时重启；`bench/experiments/collect.py` 新增回源请求错误计数 `fetch_errors_total` 与 `fetch_errors_recovery`。换版本场景要的第二份数据快照由 `make -C bench bench-data-v2` 生成。
@@ -143,7 +149,7 @@
 - bench 的 warm 臂预热口径改成「各自把缓存填满」：WarmupTask 的块数上界从分片数改成数据集块数（512），ρ=0.5 时预铺 512 块 4 GiB，ρ=8 时 64 块 0.5 GiB，每档恰好填满缓存。原上界拿块与分片比，是单位错误。
 - bench 缓存基线的配额下发改成按 MiB：Fluid 原先按整数 GiB 下发，ρ=8 的 0.5 GiB 会被进位到 1 GiB，与另两组的配额对不上；现在 `FLUID_CACHE_MB` 与 `JFS_CACHE_MB` 同口径。
 - bench 端到端族的判定改成逐场景二值：两阶段都跑完，且恢复窗口（阶段一最后一步到阶段二最后一步）内回源请求错误计数增量为 0。出图补 `e2e-recovery` 与 `e2e-fetch-errors` 两张。
-- 术语改名：Agent 侧订单里的 `prefetch_chunks` 不再叫「启动窗口 K」，改称「阶段首批」（每个阶段开头按高优先级预取的那批块）。控制器算的那套 K 仍是「启动窗口 K」（预热任务的请求块数），两套 K 不再同名。订单字段名 `prefetch_chunks` 不变。契约见 `docs/6.2-decisions.md` D68。
+- 术语改名：Agent 侧订单里的 `prefetch_chunks` 不再叫「启动窗口 K」，改称「阶段首批」（每个阶段开头按高优先级预取的那批块）。控制器算的那套 K 仍是「启动窗口 K」（预热任务的请求块数），两套 K 不再同名。订单字段名 `prefetch_chunks` 不变。契约见 `docs/6.2-decisions.md` D54。
 
 - 出图样式调整：柱顶标数值，图例从图内移到标题下方，合格区间画成浅色带加虚线，标题改为左对齐。`bench/experiments/plot_families.py` 的 `_render` 新增数值标注、参考线、堆叠柱与分面备注四个参数。
 - Agent 每个进程的下载任务默认上限从 8 提到 16，预铺仍占一半。每块走 4 路并行时单进程到源站或网关的连接峰值为 64，与 `MaxConnsPerHost` 默认值齐平。
@@ -171,17 +177,17 @@
 ### Added
 
 - 新增混沌套件 `bench/chaos/`：`run.sh` 逐档注入六种单点故障并断言降级行为，注入脚本在 `bench/chaos/inject/`（Agent 崩溃、网络劣化两档、块数据损坏、源站宕机、订单通道停写、节点丢失）。网络劣化分抖动丢包与加限速两档。产物写到数据层 `~/tcd/chaos/<run-id>/`，规格见 `docs/4.7-chaos-suite.md`。
-- 网关新增磁盘缓存层，默认开启。网关回源取到的块留在盘上，同一个块的后续请求从盘上读出，不再回源。缓存只覆盖 `<dataset>/blocks/` 前缀的块。契约见 `docs/9.1-design.md` §5.5。
-- 网关新增三个配置项，取值来自 ConfigMap `traincache-config`：`gatewayCache`（默认 `"true"`，磁盘缓存开关）、`gatewayCacheDatasetBytes`（默认 `34359738368`，单个 dataset 的盘上驻写上限，单位字节）、`gatewayCacheTotalBytes`（默认 `68719476736`，全部 dataset 合计的盘上驻写上限，单位字节）；对应环境变量 `TRAINCACHE_GATEWAY_CACHE`、`TRAINCACHE_GATEWAY_CACHE_DATASET_BYTES`、`TRAINCACHE_GATEWAY_CACHE_TOTAL_BYTES`。后两项取值须为正整数，非法值让网关拒绝启动。契约见 `docs/9.1-design.md` §5.3。
-- 网关 Deployment 新增一个 `emptyDir` 卷，挂在 `/var/lib/traincache-gateway/cache`；网关容器保持只读根文件系统。网关 Pod 删除后盘上内容随之清空，Pod 重建后第一次取数回源并回填。契约见 `docs/9.1-design.md` §5.5。
-- 网关 60s 汇总日志新增 `cache_hit` 字段，记本窗口字节从盘上取走的请求数；磁盘缓存关闭时该值恒为 0。契约见 `docs/9.1-design.md` §7.3。
-- 网关条目结束日志行新增 `from` 字段，取值 `origin` 或 `cache`，标明这次扇出的字节来自源站还是盘上缓存。契约见 `docs/9.1-design.md` §5.4。
+- 网关新增磁盘缓存层，默认开启。网关回源取到的块留在盘上，同一个块的后续请求从盘上读出，不再回源。缓存只覆盖 `<dataset>/blocks/` 前缀的块。契约见 `docs/8.1-design.md` §5.5。
+- 网关新增三个配置项，取值来自 ConfigMap `traincache-config`：`gatewayCache`（默认 `"true"`，磁盘缓存开关）、`gatewayCacheDatasetBytes`（默认 `34359738368`，单个 dataset 的盘上驻写上限，单位字节）、`gatewayCacheTotalBytes`（默认 `68719476736`，全部 dataset 合计的盘上驻写上限，单位字节）；对应环境变量 `TRAINCACHE_GATEWAY_CACHE`、`TRAINCACHE_GATEWAY_CACHE_DATASET_BYTES`、`TRAINCACHE_GATEWAY_CACHE_TOTAL_BYTES`。后两项取值须为正整数，非法值让网关拒绝启动。契约见 `docs/8.1-design.md` §5.3。
+- 网关 Deployment 新增一个 `emptyDir` 卷，挂在 `/var/lib/traincache-gateway/cache`；网关容器保持只读根文件系统。网关 Pod 删除后盘上内容随之清空，Pod 重建后第一次取数回源并回填。契约见 `docs/8.1-design.md` §5.5。
+- 网关 60s 汇总日志新增 `cache_hit` 字段，记本窗口字节从盘上取走的请求数；磁盘缓存关闭时该值恒为 0。契约见 `docs/8.1-design.md` §7.3。
+- 网关条目结束日志行新增 `from` 字段，取值 `origin` 或 `cache`，标明这次扇出的字节来自源站还是盘上缓存。契约见 `docs/8.1-design.md` §5.4。
 - bench 侧：`summary.csv` 新增 `gateway_cache` 列，取值 1 表示网关磁盘缓存开启，0 表示只做在途合并。实验 COND 的 `environment` 新增 `gateway_cache` 键；`gateway` 为 false 时该键必须为 false。
 - bench 侧：新增 6 条带网关磁盘缓存的实验 COND（`gw-100-r1-on-cache`、`gw-100-r4repl-on-cache`、`gw-100-r4shard-on-cache`、`gw-1000-r1-on-cache`、`gw-1000-r4repl-on-cache`、`gw-1000-r4shard-on-cache`），与同档不带缓存的臂对照。COND 由 `bench/experiments/gen_gw_conds.py` 生成。
 
 ### Fixed
 
-- 恢复放弃的记账口径写错：v0.5.2 的条目与 `docs/10.1`、`docs/10.2` 都写成「计入 Job 的 `status.failed`」。实际是 `restartPolicy: OnFailure` 下 init 容器在同一个 Pod 里重启，每次重启算一次失败、计入 `backoffLimit`，用完后 Job 以 `BackoffLimitExceeded` 判 Failed 并删除 Pod；`status.failed` 记的是失败的 Pod 数，这种形态下是 1。`checkpoint/e2e` 的 `restore-giveup` 模式断言随之改为核对 `BackoffLimitExceeded` 与 `status.failed=1`（D14）。
+- 恢复放弃的记账口径写错：v0.5.2 的条目与 `docs/9.1`、`docs/9.2` 都写成「计入 Job 的 `status.failed`」。实际是 `restartPolicy: OnFailure` 下 init 容器在同一个 Pod 里重启，每次重启算一次失败、计入 `backoffLimit`，用完后 Job 以 `BackoffLimitExceeded` 判 Failed 并删除 Pod；`status.failed` 记的是失败的 Pod 数，这种形态下是 1。`checkpoint/e2e` 的 `restore-giveup` 模式断言随之改为核对 `BackoffLimitExceeded` 与 `status.failed=1`（D14）。
 
 ## [v0.5.2] - 2026-11-05
 
@@ -189,14 +195,14 @@
 
 - Agent 每 10 分钟清扫一次本节点的本地孤儿块副本，环境变量 `TRAINCACHE_LOCAL_GC_INTERVAL` 调周期，循环启动即跑首轮。数据集删除或条目移除后，节点上那份不再被任何快照引用的副本由它回收，代价是一次回源重拉。机制见 `docs/5.1-design.md`《回收》、`docs/6.1-design.md`《回收与磁盘淘汰》。
 - 发布产物新增第 6 个 digest：`traincache-checkpointd`。它的镜像引用写进新的 ConfigMap `traincache-checkpoint-image`（键 `checkpointImage`，namespace `traincache`），webhook 以 `CHECKPOINT_IMAGE` 读作注入 sidecar 的默认值，发布清单里渲染成本次发布的 digest。Pod 注解 `traincache.io/checkpoint-image` 与接入方自己的 ConfigMap 键仍优先。
-- checkpoint 恢复新增放弃出口：`TRAINCACHE_CHECKPOINT_RESTORE_GIVE_UP_AFTER`（默认 60m）到点后写一条 `reason=restore_give_up` 的 ERROR，checkpointd 以退出码 3 结束，`restartPolicy: OnFailure` 下计入 Job 的 `status.failed` 与 `backoffLimit`，不再无限占着 Pod。决策见 `docs/10.2-decisions.md` D14。
-- checkpointd 每条日志带 `job` 字段，值来自准入从 owner Job 注入的 `JOB` 环境变量；裸 Pod 为空串。它是 checkpoint 链路与 Job 的对账键，决策见 `docs/10.2-decisions.md` D26。
+- checkpoint 恢复新增放弃出口：`TRAINCACHE_CHECKPOINT_RESTORE_GIVE_UP_AFTER`（默认 60m）到点后写一条 `reason=restore_give_up` 的 ERROR，checkpointd 以退出码 3 结束，`restartPolicy: OnFailure` 下计入 Job 的 `status.failed` 与 `backoffLimit`，不再无限占着 Pod。决策见 `docs/9.2-decisions.md` D133。
+- checkpointd 每条日志带 `job` 字段，值来自准入从 owner Job 注入的 `JOB` 环境变量；裸 Pod 为空串。它是 checkpoint 链路与 Job 的对账键，决策见 `docs/9.2-decisions.md` D136。
 - 插件 `resolve` 返回新增可选字段 `max_extra_rank`，带回已提交的最大 rank。第三方插件不返回该字段照常可用。
 - `checkpoint/e2e` 新增 `restore-giveup` 模式：本地后端留一份数据与 manifest 的 sha256 不符的已提交 step，每次恢复都判 CORRUPT，断言 checkpointd 到点以退出码 3 结束、`restartPolicy: OnFailure` 的 Job 把每次放弃计进 `status.failed`、超过 `backoffLimit: 2` 后转 Failed。整体预算约 40 分钟。
 
 ### Changed
 
-- checkpoint 的启用标记合一：label `traincache.io/checkpoint` 的值从固定 `enabled` 改成该 Pod 用的 ConfigMap 名，`objectSelector` 按键是否存在匹配。Pod 注解 `traincache.io/checkpoint` 删除。接入方需要把标签值改成 ConfigMap 名；写错值的 Pod 会被准入拒绝并给出原因。契约见 `docs/10.1-design.md` §4.2、决策见 D24。
+- checkpoint 的启用标记合一：label `traincache.io/checkpoint` 的值从固定 `enabled` 改成该 Pod 用的 ConfigMap 名，`objectSelector` 按键是否存在匹配。Pod 注解 `traincache.io/checkpoint` 删除。接入方需要把标签值改成 ConfigMap 名；写错值的 Pod 会被准入拒绝并给出原因。契约见 `docs/9.1-design.md` §4.2、决策见 D24。
 - 一个 step 判完整的条件改成「已提交的 rank 集合恰好等于 `{0 … world_size-1}`」：缺份和多出 `rank ≥ world_size` 都判不完整，多出的那份另记一条 `reason=rank_beyond_world_size` 的 WARN。弹性训练下副本数与 rank 数不等时不再误判可恢复，决策见 D25。
 - `traincacheds gc` 只回收对象存储里的快照对象与孤儿块对象，不再删除任何节点的本地副本，输出去掉 `local_blocks=`。本地副本归各节点 Agent。
 - `TRAINCACHE_CHECKPOINT_RESTORE_GIVE_UP_AFTER` 必须大于 `TRAINCACHE_CHECKPOINT_RESTORE_DEADLINE`（默认 10m），否则 `checkpointd` 启动即判配置非法、以退出码 2 结束。
@@ -214,21 +220,21 @@
 
 ### Changed
 
-- checkpoint 的 sidecar 镜像改由 ConfigMap 键 `checkpointImage` 或 Pod 注解 `traincache.io/checkpoint-image` 指定，两处都为空时准入拒绝该 Pod；原先写死的镜像 tag 从未发布，拉不到。契约见 `docs/10.1-design.md` §4.2。
-- 日志组件枚举补 `checkpointd`，采集侧按该标签查询 checkpoint 日志。决策见 `docs/8.2-decisions.md` ADR-016。
+- checkpoint 的 sidecar 镜像改由 ConfigMap 键 `checkpointImage` 或 Pod 注解 `traincache.io/checkpoint-image` 指定，两处都为空时准入拒绝该 Pod；原先写死的镜像 tag 从未发布，拉不到。契约见 `docs/9.1-design.md` §4.2。
+- 日志组件枚举补 `checkpointd`，采集侧按该标签查询 checkpoint 日志。决策见 `docs/logging.md` ADR-016。
 
 ### Fixed
 
 - 安装期给 `MutatingWebhookConfiguration` 注入 `caBundle` 时只写了第一条 webhook，checkpoint 那条（`failurePolicy: Fail`）一直是空 `caBundle`，带 `traincache.io/checkpoint=enabled` 标签的 Pod 会被准入拒绝。README、`hack/release-smoke.sh`、`controller/e2e/run.sh`、`bench/scripts/ctrl_up.sh` 五处注入点改为按 webhook 名逐条注入。
-- checkpoint 准入读 ConfigMap 与 Job 走缓存 client，而 webhook 的 RBAC 只有 `get`，informer 起不来，准入请求必然超时；改走直连 API 的 reader。决策见 `docs/10.2-decisions.md` D22。
-- checkpointd 删不掉工作卷上的副本：`<task_id>` 目录按 0755 建出，训练程序建的 step 目录默认也是 0755，非 root 的 checkpointd 没有目录写权限，删除总是失败，工作卷会一直涨。目录改为按 0775 建出，训练程序要用组可写方式建 step 目录（`umask 0002`）。契约见 `docs/10.1-design.md` §4.3，决策见 `docs/10.2-decisions.md` D23。
+- checkpoint 准入读 ConfigMap 与 Job 走缓存 client，而 webhook 的 RBAC 只有 `get`，informer 起不来，准入请求必然超时；改走直连 API 的 reader。决策见 `docs/9.2-decisions.md` D22。
+- checkpointd 删不掉工作卷上的副本：`<task_id>` 目录按 0755 建出，训练程序建的 step 目录默认也是 0755，非 root 的 checkpointd 没有目录写权限，删除总是失败，工作卷会一直涨。目录改为按 0775 建出，训练程序要用组可写方式建 step 目录（`umask 0002`）。契约见 `docs/9.1-design.md` §4.3，决策见 `docs/9.2-decisions.md` D23。
 - checkpoint 的 `s3`、`local` 插件把版本号声明成常量，`-ldflags -X` 对常量静默无效，镜像里握手始终报 `dev`；改为变量后与 checkpointd 一样携带 tag 版本。
 
 ## [v0.5.0] - 2026-11-05
 
 ### Added
 
-- checkpoint 异步 sidecar（`checkpoint/` 模块）：训练 Pod 内按 Pod 搬整份 checkpoint，保存到 S3 兼容后端并在本地留缓存；恢复在训练容器启动前完成。设计与决策见 `docs/10.1-design.md`、`docs/10.2-decisions.md`。
+- checkpoint 异步 sidecar（`checkpoint/` 模块）：训练 Pod 内按 Pod 搬整份 checkpoint，保存到 S3 兼容后端并在本地留缓存；恢复在训练容器启动前完成。设计与决策见 `docs/9.1-design.md`、`docs/9.2-decisions.md`。
 - 发布新增镜像 `traincache-checkpointd`，内含 checkpointd 与 s3/local 两个插件；该镜像不进 `install.yaml`，由准入按 Pod 注入。
 
 ## [v0.4.2] - 2026-11-04
@@ -238,11 +244,11 @@
 - README 拆成英文默认版 `README.md` 与中文版 `README.zh-CN.md`，顶部放语言切换；两版分别引用 `.en` 与 `.zh` 图，并注明 `docs/` 内容为中文。
 - `bench/experiments/plot.py` 一次运行输出中英两套图：8 种图 × 2 种语言，`_save` 追加 `.zh`/`.en` 后缀，图面文案集中到 `EN` 表；CSV 仍只写一次，不带语言后缀。
 - 架构图拆成 `docs/assets/figures/architecture_v0.4.1.en.svg` 与 `architecture_v0.4.1.zh.svg`。
-- `docs/10.0-checkpoint-asynchronous-sidecar.md`：checkpoint 异步 sidecar 设计（checkpointd 按 Pod 搬整份目录，不进读缓存路径、不经合并回源网关），标注设计态、尚未落地。
+- `docs/9.0-checkpoint-asynchronous-sidecar.md`：checkpoint 异步 sidecar 设计（checkpointd 按 Pod 搬整份目录，不进读缓存路径、不经合并回源网关），标注设计态、尚未落地。
 
 ### Changed
 
-- `docs/` 下 35 个文档改为「数字前缀 + 英文短名」，正文保持中文；README、CHANGELOG、CLAUDE、docs 内部互链与 `bench/exp.py` 的版本记录路径同步更新。首轮同步只覆盖到 Markdown 与 `bench/exp.py`，源码注释与 `controller/deploy/observability/prometheus/rules-configmap.yaml` 的 `runbook_url` 仍写旧中文文件名，`hack/verify-doc-refs.sh` 只看 `](target)` 形式的链接、查不到这批；本轮补齐 41 个文件 53 处，其中 `runbook_url` 5 条（按旧名 `docs/8.1%20design.md` 找不到文件，告警里的排障链接是死链）。旧名只保留在 CHANGELOG 的历史条目和 `docs/4.5-metric-decisions.md` 导言那条「原 `docs/9.0 核心能力验收与测试.md` 已并入它」里。
+- `docs/` 下 35 个文档改为「数字前缀 + 英文短名」，正文保持中文；README、CHANGELOG、CLAUDE、docs 内部互链与 `bench/exp.py` 的版本记录路径同步更新。首轮同步只覆盖到 Markdown 与 `bench/exp.py`，源码注释与 `controller/deploy/observability/prometheus/rules-configmap.yaml` 的 `runbook_url` 仍写旧中文文件名，`hack/verify-doc-refs.sh` 只看 `](target)` 形式的链接、查不到这批；本轮补齐 41 个文件 53 处，其中 `runbook_url` 5 条（按旧名 `docs/8.1%20design.md` 找不到文件，告警里的排障链接是死链）。旧名只保留在 CHANGELOG 的历史条目和 `docs/4.5-metric-decisions.md` 导言那条「原 `docs/8.0 核心能力验收与测试.md` 已并入它」里。
 - `docs/assets/logo/` 换成不带版本后缀的图标、字标、单色与深色标记，README 顶部改用 `traincache-lockup.svg`。
 - `hack/verify-doc-refs.sh` 的检查列表加入 `README.zh-CN.md`。
 - README.md 与 README.zh-CN.md 的 Figure 6 架构图更新为中英双版本（`docs/assets/figures/architecture_v0.4.1.zh.svg` 与 `.en.svg`），`architecture_v0.4.1.svg` 保留为中文版。图内文字表述与 README 正文未变，图片链接不变。
@@ -278,8 +284,8 @@
 
 ### Added
 
-- 新增 `traincache-gateway`：在 Agent 与对象存储之间合并在途的块 GET，同一个块只回源一次；单副本 Deployment + ClusterIP Service（`:9413`），`replicas` 固定 1。契约见 `docs/9.1-design.md`。
-- Agent 的块 GET 可经网关：新增 `gatewayEndpoint`（空表示直连）与 `gatewaySecure` 两个配置；`Put`/`List`/`GetETag`/`PutIfMatch`/`Delete` 仍直连源站。网关不可用时按 10s→120s 退避降级直连，探测成功再切回，判据与状态机见 `docs/9.2-decisions.md` D1/D2/D5。
+- 新增 `traincache-gateway`：在 Agent 与对象存储之间合并在途的块 GET，同一个块只回源一次；单副本 Deployment + ClusterIP Service（`:9413`），`replicas` 固定 1。契约见 `docs/8.1-design.md`。
+- Agent 的块 GET 可经网关：新增 `gatewayEndpoint`（空表示直连）与 `gatewaySecure` 两个配置；`Put`/`List`/`GetETag`/`PutIfMatch`/`Delete` 仍直连源站。网关不可用时按 10s→120s 退避降级直连，探测成功再切回，判据与状态机见 `docs/8.2-decisions.md` D102/D2/D105。
 - Agent 新增两个指标族：`traincache_source_mode`（0 直连 / 1 网关）与 `traincache_gateway_fallback_total{reason}`，启动注册的族从 40 增至 42。
 - 发布链增加到五个镜像：`hack/build-images.sh`（manager/webhook/scheduler/agent/gateway）、`controller/deploy/kustomization.yaml`、`hack/render-install.sh`、发版与 e2e 工作流均含 `traincache-gateway`；ConfigMap `traincache-config` 的 `gatewayEndpoint`、`gatewaySecure`、`gatewayBucketConcurrency`、`gatewayBlockBufferBytes` 四项计入下条 Changed 的 15 项。
 - bench 增加网关开关 `TRAINCACHE_GATEWAY=1`，`summary.csv` 增 `gateway` 列（1/0），汇总把开关不同的行折进 `<格>+gw` 格子；新增 `gateway/e2e/run-k8s.sh` 与 CI 的 `gateway kind e2e` 作业。
@@ -295,7 +301,7 @@
 - `bench/compare/traincache/up.sh` 的 `traincache-ordersrc` ConfigMap 改为每次 up 都从 `agent/ordersrc/ordersrc.py` 重新 apply。原来「已存在就跳过」，改完的写端代码进不了集群，与静默复用旧镜像是同一类陈旧缺陷。
 - `bench/exp.py` 的产物目录改落数据层既有的五个分区：`compare-groups`→`results/scores/<格名>/`、`startup-surface`/`total-makespan`/`switch-recovery`/`pareto-startup` 四族→`results/figures/<COND 名>/`、`pareto-sustained`/`evict-policy` 两族→`results/policy/<COND 名>/<run ID>/`，对应表在 `results_root()`。此前它写 `results/<族 ID>/<点名>/`，与 `run_figures.py`/`run_policy.py` 写的不是同一棵树：`summarize.py` 只读 `scores/`+`baselines/`、`plot.py` 只认 `figures/fig*-*`，走统一入口跑完的点是「跑完了但出不了图」。点名寻址不变，`--point` 仍写短名，由 `FAMILY_COND_PREFIX` 还原成目录名；`exp.py selftest` 增加分区落位断言，`status` 打印每族的产物分区。
 - `bench/experiments/plot.py` 自动扫描时按一级分区挑七组对照样本（只收 `scores/`、`baselines/`、旧 `compare/`），不再按点目录名前缀排除。前缀黑名单挡不住淘汰矩阵的 run 目录名（`policy-heat-r01-*`），会把 C 轨倾斜样本混进七组柱状图。
-- 实验文档并入 4.x 系列，网关文档降为 9.x：`docs/9.2 实验协议.md`→`docs/4.4-experiment-protocol.md`、`docs/9.1 decisions.md`→`docs/4.5-metric-decisions.md`、`docs/4.4 实验版本记录.md`→`docs/4.6-experiment-version-log.md`，`docs/10.0`~`docs/10.3`→`docs/9.0`~`docs/9.3`。`bench/exp.py` 按路径读版本记录，引用这批路径的脚本注释、部署清单与 README 索引同步改完，`hack/verify-doc-refs.sh` 返回 0。
+- 实验文档并入 4.x 系列，网关文档降为 9.x：`docs/8.2 实验协议.md`→`docs/4.4-experiment-protocol.md`、`docs/8.1 decisions.md`→`docs/4.5-metric-decisions.md`、`docs/4.4 实验版本记录.md`→`docs/4.6-experiment-version-log.md`，`docs/8.0`~`docs/8.3`→`docs/8.0`~`docs/8.3`。`bench/exp.py` 按路径读版本记录，引用这批路径的脚本注释、部署清单与 README 索引同步改完，`hack/verify-doc-refs.sh` 返回 0。
 - `docs/4.5-metric-decisions.md` 的 D13、D18、D28 三行按 `docs/4.4-experiment-protocol.md` 的现行采样口径改写：D18 的每点次数改为 `pareto-startup` 7 次、`pareto-sustained` 2 次、三个曲面族与淘汰矩阵 1 次；D28 的 lookahead 扫点从「3 档 × 3 策略 = 9 点」改为 3 + 3 点；D13 的理由列改按预注册纪律表述。
 - `docs/4.4-experiment-protocol.md` §1.7 的淘汰证据从两条判据增到三条。新增一条管目录峰值：`cache_dir_peak_bytes ÷ cache_bytes ≤ 1.15`，分母是 COND 声明容量，1.15 按淘汰节拍 30 s（`agent/evictor/evictor.go` 的 `defaultInterval`）乘 @100 mbit 实测有效带宽 12 MB/s、再对 2 576 980 377 算出。「拿 `capacity_bytes_final` 当分母、阈值 1.05」的旧写法作废——那是 Agent 训练结束时的在用字节末值，不是声明上限，1.05 等于要求淘汰节拍 ≤10 s。§7.4 的倾斜两族时长账按 2026-11-02 实测重写：@100 mbit 有效带宽 11.95 MB/s、单 run ≈ 37 min、9 run ≈ 5.5 h；旧的 30–33 min 与 4.6–6.0 h 作废。
 - `bench/compare/run_bench.py` 测量体等补块的轮询从 0.5 s 降到 25 ms。块落盘是临时文件 + `os.Rename`（`core/cas/store.go`），`exists` 即完整可读，所以可以加密；0.5 s 的粒度让下一块的 `read_miss` 必须等检测与读完才发出，倾斜 run 单块墙钟从抓取的 0.82 s 被抬到 1.79 s，抓取槽只占用 35%。实测单块降到 0.70 s、槽占用 94%，单 run 从 92 min 到 37 min。命中率与分阶段字节账口径不变。
@@ -304,33 +310,33 @@
 
 ### Removed
 
-- 删除 `docs/9.1 plan.md`：里程碑表（M0–M8）与任务表不再维护，验收改按实验族寻址；机时口径、带宽与容量档参数、对照层 62 run 分项与各族点数表并入 `docs/4.4-experiment-protocol.md` §7。
-- 删除 `docs/10.4 plan.md`（按其自述：里程碑全部验收后删除）与 `docs/9.0 核心能力验收与测试.md`（内容已散在 4.x，口径合并进 `docs/4.4-experiment-protocol.md`）。
+- 删除 `docs/8.1 plan.md`：里程碑表（M0–M8）与任务表不再维护，验收改按实验族寻址；机时口径、带宽与容量档参数、对照层 62 run 分项与各族点数表并入 `docs/4.4-experiment-protocol.md` §7。
+- 删除 `docs/9.4 plan.md`（按其自述：里程碑全部验收后删除）与 `docs/8.0 核心能力验收与测试.md`（内容已散在 4.x，口径合并进 `docs/4.4-experiment-protocol.md`）。
 
 ### Fixed
 
 - scheduler 的 `configMapKeyRef` 指到了 `traincache` 的 `traincache-config`，而它在 kube-system，取不到对象，Pod 停在 `CreateContainerConfigError`；两个 Scheduler 配置项改到 kube-system 的 `traincache-scheduler-config`。热集群一直复用旧 ReplicaSet、清单哈希不变就不 `apply -k`，这条直到 M5 前置探针第一次全量 apply 才露头；`hack/verify-config-placement.sh` 现按 namespace 校验每条引用，改回跨 namespace 引用即失败。
-- 字节维度缓存上限（`TRAINCACHE_CACHE_CAPACITY_BYTES`）的记账错在两处，导致设了上限也不会按字节淘汰。其一，口径不一致：`cas.Put` 只加数据长度，启动预扫与淘汰扣减按块文件 size（数据 + 128B 块头），删空目录后累计仍停在 −128B/块；现三个来源统一到文件 size。其二，进程重启后启动预扫只播种累计、没播种去重表，目录里的块被本进程首次打开时再加一次（8GiB 缓存读成 16GiB），淘汰每块只减一次，累计永远回不到真值并停在危险线上反复空转；预扫现同时把已有块指纹写入去重表。契约见 `docs/6.2-decisions.md` D58，判据用例 `agent/svc/capacity_wiring_test.go`。
+- 字节维度缓存上限（`TRAINCACHE_CACHE_CAPACITY_BYTES`）的记账错在两处，导致设了上限也不会按字节淘汰。其一，口径不一致：`cas.Put` 只加数据长度，启动预扫与淘汰扣减按块文件 size（数据 + 128B 块头），删空目录后累计仍停在 −128B/块；现三个来源统一到文件 size。其二，进程重启后启动预扫只播种累计、没播种去重表，目录里的块被本进程首次打开时再加一次（8GiB 缓存读成 16GiB），淘汰每块只减一次，累计永远回不到真值并停在危险线上反复空转；预扫现同时把已有块指纹写入去重表。契约见 `docs/6.2-decisions.md` D43，判据用例 `agent/svc/capacity_wiring_test.go`。
 - 字节累计的漏记还有一处：`Open` 前置观察者对**缺失块**也触发，而字节累计拿它当「这个块记过了」用——预取窗口先用 `cas.Open` 探就绪（ETA、回填、rescan 同形态），未命中就把块指纹写进 `seenFPs`，随后本进程 `Put` 同一块被当成已累计跳过。冷缓存下几乎每个块都先被探测一遍，写入字节全程漏记，`traincache_cache_capacity_bytes_total{source="bytes"}` 停在启动预扫值、淘汰增量为 0（M5 前置探针现场）。现在缺失块探测不占用去重槽，累计只在块文件确实存在或 `Put` 落地时计入；判据用例 `TestCapacitySurvivesMissOpenProbe`。
-- ring 写端的 10s 保活心跳每跳一次就把订单重铺一遍。代际的语义是「写端会话换了」，可 `ordersrc.py` 每次调用都按新会话算（`writer_generation` +1），而读端遇到代际变化会按 6.1《订单通道降级》把同载荷订单也重放一次，于是每 10s 一次虚假的 sidecar 重启 → 一次 `OnStageSwitch` → 预取队列整段重铺（M5 前置探针现场：1024 块/次，字节上限生效后演变成无界回源）。新增 `--same-generation`：同一会话内的续写只推进 `write_seq`、代际不变；`agent/deploy/train-pod.yaml` 的 sidecar 循环与 bench reader 的心跳线程改用它，epoch 首写仍按新代际。契约见 `docs/6.2-decisions.md` D22/D41/D57，判据用例 `agent/ordersrc/ordersrc_test.py`。
+- ring 写端的 10s 保活心跳每跳一次就把订单重铺一遍。代际的语义是「写端会话换了」，可 `ordersrc.py` 每次调用都按新会话算（`writer_generation` +1），而读端遇到代际变化会按 6.1《订单通道降级》把同载荷订单也重放一次，于是每 10s 一次虚假的 sidecar 重启 → 一次 `OnStageSwitch` → 预取队列整段重铺（M5 前置探针现场：1024 块/次，字节上限生效后演变成无界回源）。新增 `--same-generation`：同一会话内的续写只推进 `write_seq`、代际不变；`agent/deploy/train-pod.yaml` 的 sidecar 循环与 bench reader 的心跳线程改用它，epoch 首写仍按新代际。契约见 `docs/6.2-decisions.md` D29/D41/D42，判据用例 `agent/ordersrc/ordersrc_test.py`。
 
 ## [v0.3.2] - 2026-10-31
 
 ### Changed
 
-- 下载准入档位改名：`fetch.Priority` → `fetch.Admission`、`FetchWithPriority` → `FetchWithAdmission`、`PriorityForeground`/`PriorityBackground` → `AdmissionReading`（在读：需求读补块与坏块修复）/`AdmissionSpeculative`（预铺：预取含显式预热）。只影响 `traincache/core/fetch` 的导入方；半额额度、让路门、同 key 合并与回源指标口径不变。契约见 `docs/5.1-design.md`《下载编排》与 `docs/6.3 decisions.md` D61。
+- 下载准入档位改名：`fetch.Priority` → `fetch.Admission`、`FetchWithPriority` → `FetchWithAdmission`、`PriorityForeground`/`PriorityBackground` → `AdmissionReading`（在读：需求读补块与坏块修复）/`AdmissionSpeculative`（预铺：预取含显式预热）。只影响 `traincache/core/fetch` 的导入方；半额额度、让路门、同 key 合并与回源指标口径不变。契约见 `docs/5.1-design.md`《下载编排》与 `docs/6.3-test.md` D61。
 
 ## [v0.3.1] - 2026-10-30
 
 ### Added
 
-- 控制面到 Agent 的四个 RPC 新增 gRPC metadata 三键 `x-traincache-request-id`/`x-traincache-task`/`x-traincache-generation`：Controller 客户端注入，Agent 拦截器把三者写进 context logger，两端日志可按同一次请求串联。契约见 `docs/8.1-design.md` §5。
-- 钩子帧可携带任务身份 `warmup_task`/`pod`/`pod_index`/`dataset`/`generation`，缺省时行为与旧帧一致；`read_miss` 的补块日志带上这组字段。webhook 相应补注入 `TRAINCACHE_POD`。契约见 `docs/8.0-logging-and-monitoring.md` 与 `docs/6.1-design.md`《钩子 socket 协议》。
+- 控制面到 Agent 的四个 RPC 新增 gRPC metadata 三键 `x-traincache-request-id`/`x-traincache-task`/`x-traincache-generation`：Controller 客户端注入，Agent 拦截器把三者写进 context logger，两端日志可按同一次请求串联。契约见 `docs/logging.md` §5。
+- 钩子帧可携带任务身份 `warmup_task`/`pod`/`pod_index`/`dataset`/`generation`，缺省时行为与旧帧一致；`read_miss` 的补块日志带上这组字段。webhook 相应补注入 `TRAINCACHE_POD`。契约见 `docs/logging.md` 与 `docs/6.1-design.md`《钩子 socket 协议》。
 - 日志采样与限流：`TRAINCACHE_LOG_SAMPLE_RATE`（Info，默认 1.0）与 `TRAINCACHE_LOG_DEBUG_SAMPLE_RATE`（Debug，默认 0.01）控制级别采样，配进程内令牌桶（控制面 100 行/秒、Agent 200 行/秒）与 60s 去重窗口；Warn/Error 不采样、不被丢弃。丢弃条数由新增的 `traincache_log_dropped_total{component,level}` 暴露。契约见 `docs/8.1-design.md` §3.3。
-- 日志固定带 `sampled`/`sample_rate` 两个字段；带 `err` 的 Warn/Error 固定成对带 `err_class`（`invalid_spec`/`not_found`/`unavailable`/`permanent`/`corrupt`/`io`/`timeout`）。契约见 `docs/8.1-design.md` §3.1。
-- Agent 高频路径改为 60s 汇总：逐块下载/校验每窗口一条 Info（块数、字节、失败数、P50/P99），缓存命中/未命中/read_miss 每窗口一条 Info（按 dataset 与 reason）。逐块明细降为 Debug 1/100 采样。契约见 `docs/8.1-design.md` §3.3 与 §4.2。
-- observability 装置补齐告警与看板：五条 Prometheus 规则（门控 Hold 超时、Agent 不可达、read stall 超阈值、磁盘危险线、日志断流），每条带 `runbook_url` 指向 `docs/8.1-design.md` 附录 A；Grafana 增加控制平面、Agent、DataLoader 三层看板并从 ConfigMap 自动加载。
-- 训练侧 DataLoader 适配器 `agent/hooklib/`：包装 torch 的 `Dataset`/`IterableDataset`，发 advance/stage_switch/open_report/read_miss/read_stall 五帧，并按 `docs/8.1-design.md` §4.3 打 JSON 日志；webhook 注入 `TRAINCACHE_TASK`/`TRAINCACHE_POD`/`TRAINCACHE_POD_INDEX`/`TRAINCACHE_DATASET`/`TRAINCACHE_HOOK_SOCK`/`TRAINCACHE_GENERATION_AT_START`，参考清单把 `/run/traincache` 挂进训练容器。
+- 日志固定带 `sampled`/`sample_rate` 两个字段；带 `err` 的 Warn/Error 固定成对带 `err_class`（`invalid_spec`/`not_found`/`unavailable`/`permanent`/`corrupt`/`io`/`timeout`）。契约见 `docs/logging.md` §3.1。
+- Agent 高频路径改为 60s 汇总：逐块下载/校验每窗口一条 Info（块数、字节、失败数、P50/P99），缓存命中/未命中/read_miss 每窗口一条 Info（按 dataset 与 reason）。逐块明细降为 Debug 1/100 采样。契约见 `docs/logging.md` §3.3 与 §4.2。
+- observability 装置补齐告警与看板：五条 Prometheus 规则（门控 Hold 超时、Agent 不可达、read stall 超阈值、磁盘危险线、日志断流），每条带 `runbook_url` 指向 `docs/logging.md` 的排障 runbook 一节；Grafana 增加控制平面、Agent、DataLoader 三层看板并从 ConfigMap 自动加载。
+- 训练侧 DataLoader 适配器 `agent/hooklib/`：包装 torch 的 `Dataset`/`IterableDataset`，发 advance/stage_switch/open_report/read_miss/read_stall 五帧，并按 `docs/logging.md` §4.3 打 JSON 日志；webhook 注入 `TRAINCACHE_TASK`/`TRAINCACHE_POD`/`TRAINCACHE_POD_INDEX`/`TRAINCACHE_DATASET`/`TRAINCACHE_HOOK_SOCK`/`TRAINCACHE_GENERATION_AT_START`，参考清单把 `/run/traincache` 挂进训练容器。
 - `traincacheds gc --orphan-blocks` 清理远端孤儿块：删除不被任何快照引用、且最后修改时间早于 `--orphan-grace`（默认 24h）的块；manifest 或分片读不通时整轮放弃删除。
 - `traincacheds` 交付 `rm` 与 `gc`：`rm --path/--prefix` 经 `Writer.CommitChanges` 提交新快照完成删除，`gc` 触发一次 `Collector.Sweep` 回收旧快照；两者默认只预览，带 `--yes` 才执行。
 
@@ -344,7 +350,7 @@
 
 ### Added
 
-- Agent 新增订单通道观测指标：`traincache_agent_ordersources{node,state}` 给出每路订单源处于 discovered / healthy / stalled，`traincache_agent_ordersource_ended_total{node,reason}` 记录订单源被收回（`missing_ttl` / `stale_file`），`traincache_orders_dropped_total{reason}` 记录跳读、损坏槽与空订单（`resync` / `corrupt` / `invalid`）。契约见 `docs/6.3 decisions.md` D63。
+- Agent 新增订单通道观测指标：`traincache_agent_ordersources{node,state}` 给出每路订单源处于 discovered / healthy / stalled，`traincache_agent_ordersource_ended_total{node,reason}` 记录订单源被收回（`missing_ttl` / `stale_file`），`traincache_orders_dropped_total{reason}` 记录跳读、损坏槽与空订单（`resync` / `corrupt` / `invalid`）。契约见 `docs/6.3-test.md` D63。
 
 ### Changed
 
@@ -360,13 +366,13 @@
 ### Added
 
 - Agent 启动日志级别不再固定为 `info`，改由 `TRAINCACHE_LOG_LEVEL` 决定（默认 `info`）。
-- 四个进程新增 localhost-only 的 `/debug/loglevel`：`GET` 读当前级别，`PUT` 改级别即时生效，进程重启回落到 env 值。监听地址由 `CONTROLLER_DEBUG_ADDR`（controller-manager / scheduler / webhook）与 `TRAINCACHE_DEBUG_ADDR`（agentd）给出，默认 `127.0.0.1:6060`，空串关闭。契约见 `docs/8.1-design.md` §7。
+- 四个进程新增 localhost-only 的 `/debug/loglevel`：`GET` 读当前级别，`PUT` 改级别即时生效，进程重启回落到 env 值。监听地址由 `CONTROLLER_DEBUG_ADDR`（controller-manager / scheduler / webhook）与 `TRAINCACHE_DEBUG_ADDR`（agentd）给出，默认 `127.0.0.1:6060`，空串关闭。契约见 `docs/logging.md` §7。
 - Agent 快照跟随循环在切换成功后补一条 Info（`catalog: 快照切换成功`），与失败侧的 Warn 成对；此前只有失败出声，「没有新快照」和「读不到」在日志里分不开。
 
 ### Changed
 
 - 控制面日志的 `assign` 字段由 `"p0=n0"` 字符串改为结构化对象（Pod → 节点数组），可按节点聚合；Agent RPC 的进程内重试循环去掉，失败日志不再带恒为 1 的 `attempt`，退避交给 controller-runtime。
-- `CancelPreheat` 撤回该任务还没下完的块：受理预热任务时结一个下载作用域，取消即取消它，块在下一个 ctx 边界（准入排队、源站读、写盘）退出并按失败回调，任务落 `ERROR`、`completed` 保留取消前已落盘的块数。作用域只在任务出表时释放，`DONE` 不释放——DONE 后仍可能收到 `UpdatePreheat` 续窗。再次提交同一 `task_id` 仍视为新任务。契约见 `docs/6.1-design.md` 的 `CancelPreheat` 条目，决策记 `docs/6.2-decisions.md` D62。
+- `CancelPreheat` 撤回该任务还没下完的块：受理预热任务时结一个下载作用域，取消即取消它，块在下一个 ctx 边界（准入排队、源站读、写盘）退出并按失败回调，任务落 `ERROR`、`completed` 保留取消前已落盘的块数。作用域只在任务出表时释放，`DONE` 不释放——DONE 后仍可能收到 `UpdatePreheat` 续窗。再次提交同一 `task_id` 仍视为新任务。契约见 `docs/6.1-design.md` 的 `CancelPreheat` 条目，决策记 `docs/6.2-decisions.md` D47。
 - bench 与现勘清单的 MinIO 镜像从 `latest` 钉到固定 release tag（`pgsty/minio:RELEASE.2026-08-04T00-00-00Z`，manifest digest 已 `docker pull` 验证），滚动升级不再带来行为漂移。
 
 ### Fixed

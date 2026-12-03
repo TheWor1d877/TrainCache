@@ -10,7 +10,7 @@ import (
 	"traincache/checkpoint/internal/obs"
 )
 
-// 本文件覆盖 10.3 覆盖矩阵里的「日志字段与脱敏」一行：已有用例只断言敏感键被替换，这里注入
+// 本文件覆盖 8.3 覆盖矩阵里的「日志字段与脱敏」一行：已有用例只断言敏感键被替换，这里注入
 // 后端返回体——一条把两把凭证与预签名 URL 原样回显给 checkpointd 的 S3 错误。
 // 脱敏仍按 10.1「可观测出口」交给 core/logging 的处理器，业务代码不逐处调用 Redact，
 // 所以用例从 logger 出发，断言的是「写出去的那一行里查不到凭证」。
@@ -113,7 +113,7 @@ func TestBackendBodyCredentialsRedactedInEveryLane(t *testing.T) {
 			if got["level"] != "ERROR" {
 				t.Fatalf("level = %v, want ERROR", got["level"])
 			}
-			// err 与 err_class 成对（docs/8.1 §3.1），脱敏只改值不改字段结构。
+			// err 与 err_class 成对（docs/logging.md 的公共字段契约一节.1），脱敏只改值不改字段结构。
 			errText, ok := got["err"].(string)
 			if !ok {
 				t.Fatalf("缺少 err 字段: %v", got["err"])

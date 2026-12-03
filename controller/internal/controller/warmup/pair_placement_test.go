@@ -1,6 +1,6 @@
 package warmup
 
-// Fanout acceptance tests (docs/7.2 D38):
+// Fanout acceptance tests (docs/7.2 D88):
 // per-Pod top-K placement, pair-level RPC diff, P x K status, existential
 // gate, P x K score annotation, landing deviation and fanout=1 regression.
 
@@ -399,7 +399,7 @@ func TestFanoutOneKeepsSingleEntry(t *testing.T) {
 	}
 }
 
-// TestLogFields asserts the D21 log points: fanout, per-Pod warm-node
+// TestLogFields asserts the log points (logging.md 的公共字段契约一节): fanout, per-Pod warm-node
 // counts, top-K assignment and status entry count.
 func TestLogFields(t *testing.T) {
 	for _, seed := range m13Seeds {

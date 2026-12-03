@@ -808,14 +808,14 @@ else
 fi
 
 # ---- 可选：磁盘缓存往返（TC_E2E_CACHE=1） ----
-# 规格来源：docs/9.3-test.md「测试文件」、docs/9.2-decisions.md D29 / D35。
+# 规格来源：docs/8.3-test.md「测试文件」、docs/8.2-decisions.md D119 / D125。
 # 断言链：gatewayCache=true → 同键两轮 GET（第一轮 from=origin、第二轮 from=cache，
 # 两轮 sha256 一致）→ 删网关 Pod → 重建后第一轮 cache_hit=0、第二轮起命中。
 cache_step() {
   local pod old_pod since since2 entry sum hit hit_line entry_end_at
   local rc1 size1 sha1 rc2 size2 sha2 rc3 size3 sha3 rc4 size4 sha4
 
-  # 0) 记下原值并打开缓存开关；改完 ConfigMap 必须重启网关才生效（D29）。
+  # 0) 记下原值并打开缓存开关；改完 ConfigMap 必须重启网关才生效（D119）。
   GW_CACHE_ORIG="$(kubectl -n "$NS" get configmap traincache-config \
     -o jsonpath='{.data.gatewayCache}' 2>/dev/null)"
   if kubectl -n "$NS" get configmap traincache-config -o json 2>/dev/null | grep -q '"gatewayCache"'; then
@@ -905,7 +905,7 @@ cache_step() {
     fail "两轮响应字节 sha256 不一致: ${sha1:-<empty>} vs ${sha2:-<empty>}"
   fi
 
-  # ---- 2) 删掉网关 Pod：emptyDir 随 Pod 清空，重建后第一轮必然回源（D35） ----
+  # ---- 2) 删掉网关 Pod：emptyDir 随 Pod 清空，重建后第一轮必然回源（D125） ----
   old_pod="$pod"
   if kubectl -n "$NS" delete pod "$old_pod" --ignore-not-found --wait=true >>"$RAW_LOG" 2>&1; then
     ok "已删除网关 Pod $old_pod"

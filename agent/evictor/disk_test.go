@@ -41,7 +41,7 @@ func TestRatioZeroTotal(t *testing.T) {
 	}
 }
 
-// TestFreshnessHalfLife:新鲜度 R = 0.5^(Δt/6h) 的半衰期语义(D24):每过一个 6h
+// TestFreshnessHalfLife:新鲜度 R = 0.5^(Δt/6h) 的半衰期语义(D30):每过一个 6h
 // 减半;LastTouch 为零值 → 下溢为 0。
 func TestFreshnessHalfLife(t *testing.T) {
 	now := time.Now()

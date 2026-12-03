@@ -43,7 +43,7 @@ func main() {
 	// 结构化 JSON 日志(slog;Q6 结案:高基数维度 path/fp/task_id 走行级日志)。
 	// component/version 由 logging.New 注入并设为默认 logger;启动级别取
 	// TRAINCACHE_LOG_LEVEL(默认 info,未知值退化为 info),运行中由
-	// /debug/loglevel 修改(见 docs/8.1 §7)。
+	// /debug/loglevel 修改(见 docs/logging.md 的动态级别端点一节)。
 	logging.New("agentd", version, agentLogLevel())
 
 	cfg, err := svc.Load()
@@ -61,7 +61,7 @@ func main() {
 	}
 
 	// 统一拦截器把 Controller 注入的 request_id/task/generation 落进
-	// context logger（docs/8.1 §5）；缺键时行为不变。
+	// context logger（docs/logging.md 的请求标识与跨进程主键一节）；缺键时行为不变。
 	gs := grpc.NewServer(grpc.ChainUnaryInterceptor(grpcmeta.UnaryServerInterceptor))
 	svc.NewServer(*cfg, ag).Register(gs)
 
@@ -88,7 +88,7 @@ func main() {
 	// /debug/loglevel 只绑回环;随 ctx 取消优雅停止,监听失败不影响缓存服务。
 	go corelog.ServeLevel(ctx, cfg.DebugAddr, "agentd", slog.Default())
 
-	// R1/R2(设计《快照与回收》):前缀感知快照跟随 + 读者声明心跳;随 signal ctx 退出,
+	// D45/D38(设计《快照与回收》):前缀感知快照跟随 + 读者声明心跳;随 signal ctx 退出,
 	// 退出时对已知 dataset 撤销 claim。
 	ag.StartBackground(ctx)
 
@@ -102,7 +102,7 @@ func main() {
 	ag.Rescan.Start(ctx)
 	ag.Evictor.Start(ctx)
 
-	// M2:ordersource 发现循环常驻(svc 1s 扫 TRAINCACHE_ORDERS_DIR 的 *.ring,D22);
+	// M2:ordersource 发现循环常驻(svc 1s 扫 TRAINCACHE_ORDERS_DIR 的 *.ring,D29);
 	// ctx 取消后随优雅停止退出,context.Canceled 是正常退出路径。降级聚合判定与
 	// 首个 ring → collector 绑定均在该循环内(见 svc orders.go/wire.go)。
 	go func() {

@@ -1,6 +1,6 @@
 package rescan
 
-// 本文件是 rescan 的白盒/集成测试(6.2D13 重扫描流程与 rescan 包接口的
+// 本文件是 rescan 的白盒/集成测试(6.2D28 重扫描流程与 rescan 包接口的
 // 场景):契约路径用真实 core 组合
 // (objectstore.Mock + cas.Store + fetch.Fetcher + index.Catalog)验证;坏块注入 = 写块后
 // 翻转块文件数据区字节(cas.Open 报 ErrCorrupt);抽样与"全量阶段中间态"经非导出钩子
@@ -87,7 +87,7 @@ func (s *countingStore) gate(key string) chan struct{} {
 
 var _ objectstore.Store = (*countingStore)(nil)
 
-// blockGets 返回源站 Get 中属于数据块(D25 键,含 "/blocks/")的键;索引元数据
+// blockGets 返回源站 Get 中属于数据块(D31 键,含 "/blocks/")的键;索引元数据
 // (dataset/<name>/CURRENT、manifest、分片)的读取是 Catalog 正常行为,不计入"下载"。
 func blockGets(s *countingStore) []string {
 	var out []string
@@ -155,14 +155,14 @@ type blockID struct {
 	chunk   int64
 }
 
-// blockSpec 描述一个测试块:内容、源站可达性(D25 键)、坏块注入与索引缺失模拟。
+// blockSpec 描述一个测试块:内容、源站可达性(D31 键)、坏块注入与索引缺失模拟。
 // 本地副本恒存在(cas.Put 落盘;rescan 全部场景均以本地块为前提)。
 type blockSpec struct {
 	dataset string
 	path    string
 	chunk   int64
 	content string
-	source  bool // 内容放入源站对象(D25 键),供修复下载
+	source  bool // 内容放入源站对象(D31 键),供修复下载
 	corrupt bool // 落盘(与索引提交)后翻转数据区字节,注入坏块
 	noIndex bool // 该 dataset 不提交索引(模拟 Catalog 不可用:ErrNoCurrent)
 }
@@ -326,7 +326,7 @@ func waitDone(t *testing.T, r *Rescanner) {
 }
 
 // assertRepairClosedLoop 断言修复闭环:块回到 blocks/ 且内容与源站一致、quarantine 归零、
-// 数据块下载请求恰为一次且键为 D25 布局。
+// 数据块下载请求恰为一次且键为 D31 布局。
 func assertRepairClosedLoop(t *testing.T, env *env, id blockID, wantContent string) {
 	t.Helper()
 	got, err := env.readBlock(env.fpOf[id])
@@ -345,7 +345,7 @@ func assertRepairClosedLoop(t *testing.T, env *env, id blockID, wantContent stri
 	}
 	want := []string{blockKey(id.dataset, ordersource.ChunkRef{Path: id.path, Chunk: id.chunk})}
 	if gets := blockGets(env.store); !slices.Equal(gets, want) {
-		t.Fatalf("数据块下载请求 = %v, want %v(恰一次修复下载,D25 键)", gets, want)
+		t.Fatalf("数据块下载请求 = %v, want %v(恰一次修复下载,D31 键)", gets, want)
 	}
 }
 

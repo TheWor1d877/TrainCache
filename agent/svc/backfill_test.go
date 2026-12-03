@@ -1,7 +1,7 @@
 package svc
 
-// backfill_test.go:D44 读 miss 异步补块(M8)——缺失 → EnqueueP0、坏块 →
-// Quarantine+RepairOne、本地命中零下载、映射缺失不 panic、空映射 demand 照常回源(D60)、
+// backfill_test.go:D33 读 miss 异步补块(M8)——缺失 → EnqueueP0、坏块 →
+// Quarantine+RepairOne、本地命中零下载、映射缺失不 panic、空映射 demand 照常回源(D45)、
 // read_miss 指标计数。装置经 assembleWith(objectstore.Mock, 临时目录)构造;
 // 等待一律带 deadline 轮询。
 
@@ -240,8 +240,8 @@ func TestBackfillHitNoDownload(t *testing.T) {
 }
 
 // TestBackfillEmptyMappingStillEnqueuesDemand:dataset 已知(bundle 存在)但索引映射
-// 为空(Follow 首轮空前缀清空 / 从未 LoadPrefixes)→ demand 仍按 D25 键入 P0 回源,
-// 不得因 Lookup 未命中丢帧(D60 故障场景)。
+// 为空(Follow 首轮空前缀清空 / 从未 LoadPrefixes)→ demand 仍按 D31 键入 P0 回源,
+// 不得因 Lookup 未命中丢帧(D45 故障场景)。
 func TestBackfillEmptyMappingStillEnqueuesDemand(t *testing.T) {
 	ag, _, store := newBackfillAgent(t)
 	fps := commitWiringBlocks(t, ag, wiringDataset,

@@ -365,7 +365,7 @@ def validate_cond(cond: dict) -> list[str]:
             errors.append("gateway=true 时 gateway_image 必须是真实 digest")
         if gw is False and gw_img is not None:
             errors.append("gateway=false 时 gateway_image 必须是 null")
-        # D23：网关磁盘缓存开关。没写这个键按 false（只做在途合并），
+        # docs/8.2 D119：网关磁盘缓存开关。没写这个键按 false（只做在途合并），
         # 既有 COND 的口径不动；gateway=false 时它必须是 false。
         gw_cache = env.get("gateway_cache", False)
         if not isinstance(gw_cache, bool):
@@ -412,7 +412,7 @@ def cond_to_env(cond: dict) -> dict[str, str]:
         "TRAINCACHE_READERS": str(cond["workload"]["readers"]),
         "TRAINCACHE_ACCESS_PATTERN": cond["workload"]["access_pattern"],
         "TRAINCACHE_GATEWAY": "1" if cond["environment"].get("gateway") else "0",
-        # D23：磁盘缓存开关。没写这个键按 0（只做在途合并）。
+        # docs/8.2 D119：磁盘缓存开关。没写这个键按 0（只做在途合并）。
         "TRAINCACHE_GATEWAY_CACHE":
             "1" if cond["environment"].get("gateway_cache") else "0",
     }
@@ -574,7 +574,7 @@ def selftest() -> None:
     c["environment"]["gateway"] = True
     assert any("gateway_image" in e for e in validate_cond(c)), validate_cond(c)
 
-    # D23：gateway=false 且 gateway_cache=true 是非法 COND
+    # docs/8.2 D119：gateway=false 且 gateway_cache=true 是非法 COND
     c = json.loads(json.dumps(good))
     c["environment"]["gateway"] = False
     c["environment"]["gateway_cache"] = True

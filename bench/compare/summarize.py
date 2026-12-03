@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """五格对照汇总：按 (格子, 组态) 报平均数与 bootstrap 95% CI，并给组间判定。
 
-格子名带臂后缀（D23）：`gateway=1` 记 `+gw`，`gateway_cache=1` 再叠 `+cache`，
+格子名带臂后缀（docs/8.2 D119）：`gateway=1` 记 `+gw`，`gateway_cache=1` 再叠 `+cache`，
 两列各自成组，带网关与带缓存的产物不混进同一格。
 
 口径来源 docs/4.3：全体判据一节的平均数 + 10,000 次重采样的 95% CI 与胜负判据，
@@ -84,7 +84,7 @@ def _is_on(value) -> bool:
 
 
 def _arm_suffix(row: dict) -> str:
-    """D23：按 gateway 与 gateway_cache 两列给格子名加后缀。
+    """docs/8.2 D119：按 gateway 与 gateway_cache 两列给格子名加后缀。
 
     gateway=1 → `+gw`；gateway_cache=1 → 再叠 `+cache`。两列各自成组，
     带缓存与不带缓存的产物不混进同一格。老产物没有 gateway_cache 列时按关处理。
@@ -134,7 +134,7 @@ def _read_root(root: Path, filtered: bool = False,
                     continue
                 if row.get("group") not in GROUP_ORDER:
                     continue
-                # D23：gateway=1 的行走 +gw 格子，与无网关的同名格子分开统计；
+                # docs/8.2 D119：gateway=1 的行走 +gw 格子，与无网关的同名格子分开统计；
                 # gateway_cache=1（网关落盘缓存开）再叠一层 +cache 后缀，
                 # 两列各自成组，均值不混。
                 cell_key = f"{cell}{_arm_suffix(row)}"
@@ -401,7 +401,7 @@ def selftest() -> None:
         assert tbl[("S-100", "direct")]["source"] == "reused"
         assert abs(tbl[("S-100", "direct")]["startup_makespan_mean"] - 11.0) < 1e-9
 
-        # D23：同一 cell 下 gateway=1 与 0 各自独立成行（+gw 格子），均值不混
+        # docs/8.2 D119：同一 cell 下 gateway=1 与 0 各自独立成行（+gw 格子），均值不混
         gw_root = Path(td) / "gw"
         gp = gw_root / "S-100" / "tag1" / "traincache-cold" / "summary.csv"
         gp.parent.mkdir(parents=True, exist_ok=True)
@@ -427,7 +427,7 @@ def selftest() -> None:
         gw_md = render_markdown(list(gw_tbl.values()), [])
         assert "S-100+gw" in gw_md and "`+gw`" in gw_md, gw_md
 
-        # D23：按 gateway 与 gateway_cache 两列分组——带缓存与不带缓存各成一格
+        # docs/8.2 D119：按 gateway 与 gateway_cache 两列分组——带缓存与不带缓存各成一格
         cache_root = Path(td) / "cache"
         cp = cache_root / "S-100" / "tag1" / "traincache-cold" / "summary.csv"
         cp.parent.mkdir(parents=True, exist_ok=True)

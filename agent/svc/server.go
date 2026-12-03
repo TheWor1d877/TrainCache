@@ -269,7 +269,7 @@ func (s *Server) GetPreheatStatus(ctx context.Context, req *agentpb.GetPreheatSt
 	return s.ag.Preheat.Status(ctx, req.GetTaskId())
 }
 
-// UpdatePreheat 全量更新预热窗口(8.xD55;位序=本次 chunks 顺序)。
+// UpdatePreheat 全量更新预热窗口(8.xD41;位序=本次 chunks 顺序)。
 // 延迟线:入口 defer 打点(observeRequest)。
 func (s *Server) UpdatePreheat(ctx context.Context, req *agentpb.UpdatePreheatRequest) (resp *agentpb.UpdatePreheatResponse, err error) {
 	start := time.Now()
@@ -280,7 +280,7 @@ func (s *Server) UpdatePreheat(ctx context.Context, req *agentpb.UpdatePreheatRe
 	return s.ag.Preheat.Update(ctx, req)
 }
 
-// CancelPreheat 取消预热任务(8.x D55 + D62;幂等),并撤回本任务尚未完成的下载。
+// CancelPreheat 取消预热任务(8.x D41 + D47;幂等),并撤回本任务尚未完成的下载。
 // 延迟线:入口 defer 打点(observeRequest)。
 func (s *Server) CancelPreheat(ctx context.Context, req *agentpb.CancelPreheatRequest) (resp *agentpb.CancelPreheatResponse, err error) {
 	start := time.Now()
@@ -291,7 +291,7 @@ func (s *Server) CancelPreheat(ctx context.Context, req *agentpb.CancelPreheatRe
 	return s.ag.Preheat.Cancel(ctx, req)
 }
 
-// ReportBlocks 未实现(decisions D67:保留占位不实现,8.x 不使用推送模型,D55)。
+// ReportBlocks 未实现(decisions D53:保留占位不实现,8.x 不使用推送模型,D41)。
 func (s *Server) ReportBlocks(_ agentpb.ReportService_ReportBlocksServer) error {
-	return status.Error(codes.Unimplemented, "ReportBlocks 未实现(保留占位,decisions D67)")
+	return status.Error(codes.Unimplemented, "ReportBlocks 未实现(保留占位,decisions D53)")
 }

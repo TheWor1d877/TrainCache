@@ -40,10 +40,10 @@ var (
 const (
 	// blocksDirName 是块目录名：块文件布局 blocks/<fp[0:2]hex>/<fp hex>.blk（design.md《本地块存储》）。
 	blocksDirName = "blocks"
-	// quarantineDirName 是隔离目录名（D25）：坏块布局 quarantine/<fp[0:2]hex>/<fp hex>.blk，
+	// quarantineDirName 是隔离目录名（D18）：坏块布局 quarantine/<fp[0:2]hex>/<fp hex>.blk，
 	// 与 blocks/ 并列在 cas 根下（同一文件系统，移动用 os.Rename 原子完成）。
 	quarantineDirName = "quarantine"
-	// tempPrefix 是 Put 临时文件前缀（临时文件在完成后 rename 为块文件，不做 fsync，D11）。
+	// tempPrefix 是 Put 临时文件前缀（临时文件在完成后 rename 为块文件，不做 fsync，D9）。
 	tempPrefix = "tmp-"
 	// dirPerm 是块目录权限。
 	dirPerm = 0o755
@@ -51,7 +51,7 @@ const (
 
 // Store 是 CAS 本地块存储；内部持有 rootDir、blocks 目录、verify、refcount/pin 表。
 type Store struct {
-	rootDir string // 用户传入的根路径（blocks/ 与 quarantine/ 的父目录，D25）
+	rootDir string // 用户传入的根路径（blocks/ 与 quarantine/ 的父目录，D18）
 	dir     string // 块目录（<rootDir>/blocks）
 	verify  VerifyLevel
 
@@ -109,7 +109,7 @@ func (s *Store) CreateTempFile(pattern string) (*os.File, error) {
 	return os.CreateTemp(s.dir, pattern)
 }
 
-// quarantinePath 返回隔离块文件的最终路径 quarantine/<fp[0:2]hex>/<fp hex>.blk（与 blocks/ 同两级分片，D25）。
+// quarantinePath 返回隔离块文件的最终路径 quarantine/<fp[0:2]hex>/<fp hex>.blk（与 blocks/ 同两级分片，D18）。
 func (s *Store) quarantinePath(fp Fingerprint) string {
 	hexs := fp.String()
 	return filepath.Join(s.rootDir, quarantineDirName, hexs[:2], hexs+".blk")
@@ -117,7 +117,7 @@ func (s *Store) quarantinePath(fp Fingerprint) string {
 
 // Put 流式写入：边读边算指纹，写临时文件，完成后 rename 到 blocks/<fp[0:2]hex>/<fp hex>.blk。
 // 同指纹并发写安全（rename 原子，最终文件完整）；返回指纹与数据字节数。
-// 不做 fsync（丢失代价 = 重拉，D11）。
+// 不做 fsync（丢失代价 = 重拉，D9）。
 func (s *Store) Put(ctx context.Context, r io.Reader) (Fingerprint, int64, error) {
 	var zero Fingerprint
 	if err := ctx.Err(); err != nil {
@@ -160,7 +160,7 @@ func (s *Store) Put(ctx context.Context, r io.Reader) (Fingerprint, int64, error
 		return zero, 0, fmt.Errorf("cas: block too large: %d bytes exceeds uint32 block_size limit", n)
 	}
 
-	// 3) 回填块头（数据字节数 + 指纹）并关闭；不做 fsync（D11）。
+	// 3) 回填块头（数据字节数 + 指纹）并关闭；不做 fsync（D9）。
 	var fp Fingerprint
 	copy(fp[:], hXXH.Sum(nil))
 	hdr := Header{Version: headerVersion, BlockSize: uint32(n), XXH3: fp}
@@ -186,13 +186,13 @@ func (s *Store) Put(ctx context.Context, r io.Reader) (Fingerprint, int64, error
 		return zero, 0, fmt.Errorf("cas: publish block: %w", err)
 	}
 	published = true
-	s.notifyPut(fp, n) // D58:Put 后置观察者，传入准确数据字节数（非 stat 估计）
+	s.notifyPut(fp, n) // D43:Put 后置观察者，传入准确数据字节数（非 stat 估计）
 	return fp, n, nil
 }
 
 // Open 打开块并校验：读块头验证 magic/version/reserved（及与请求指纹一致），
 // 流式重算数据 xxh3 比对；块头 flags bit0 置位时还验 sha256（按块头 flags，
-// 与 Store.verify 无关，D13）。不符返回 ErrCorrupt（调用方负责 Remove 后重拉）。
+// 与 Store.verify 无关，D11）。不符返回 ErrCorrupt（调用方负责 Remove 后重拉）。
 // 校验通过后返回从数据区起读的句柄。
 func (s *Store) Open(fp Fingerprint) (*BlockReader, error) {
 	// 先取函数指针再调用（不持锁）：本进程即将读打开该块；无论随后成功与否都只
@@ -272,7 +272,7 @@ func (s *Store) Remove(fp Fingerprint) error {
 	return nil
 }
 
-// Evict 只删除块的本地副本，供 Agent 层磁盘淘汰用（D28）：refcount 不拦
+// Evict 只删除块的本地副本，供 Agent 层磁盘淘汰用（D21）：refcount 不拦
 // （引用是快照级逻辑簿记，与副本是否在本地无关），pin>0 返回 ErrInUse；
 // 已不存在返回 ErrNotFound（与 Remove、Put 同在 Store.mu 内串行）。索引条目不受影响，
 // 后续读取经 Catalog.Lookup 命中 + Open 得 ErrNotFound 后由 fetch 重下。

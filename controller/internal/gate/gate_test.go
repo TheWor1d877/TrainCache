@@ -115,7 +115,7 @@ func TestEvaluateConditionOneAnyNodePasses(t *testing.T) {
 	}
 }
 
-// TestEvaluateConditionOneIgnoresNodesOutsideSet pins D38: candidate nodes
+// TestEvaluateConditionOneIgnoresNodesOutsideSet pins D88: candidate nodes
 // that were not chosen as preheat nodes do not participate in condition ① or
 // in the observation rate.
 func TestEvaluateConditionOneIgnoresNodesOutsideSet(t *testing.T) {

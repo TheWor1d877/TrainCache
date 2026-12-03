@@ -79,7 +79,7 @@ func ValidateTask(task *traincachev1alpha1.WarmupTask) []string {
 //
 // If any Pod's list is empty, names an unknown shard, repeats a shard or chunk,
 // or the Pods together do not cover [0,totalChunks) exactly once, every Pod
-// falls back to consumeorder.DefaultSplit (D29, D43).
+// falls back to consumeorder.DefaultSplit (D79, D93).
 func ResolveConsumeOrders(task *traincachev1alpha1.WarmupTask, totalChunks int32, layout []traincachev1alpha1.BlockLayout) ([][]int32, traincachev1alpha1.ConsumeOrderSource, error) {
 	if task == nil {
 		return nil, "", fmt.Errorf("%w: task is nil", errInvalidSpec)
@@ -325,7 +325,7 @@ func PodWindows(task *traincachev1alpha1.WarmupTask, layout []traincachev1alpha1
 	return windows, nil
 }
 
-// TaskID is the idempotency key from docs/7.1-design.md《Agent gRPC 客户端》and docs/7.2 D12.
+// TaskID is the idempotency key from docs/7.1-design.md《Agent gRPC 客户端》and docs/7.2 D70.
 func TaskID(task *traincachev1alpha1.WarmupTask, podIndex int32) string {
 	if task == nil {
 		return ""

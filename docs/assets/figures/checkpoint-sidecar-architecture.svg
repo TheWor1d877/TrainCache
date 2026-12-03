@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="680" viewBox="0 0 1480 680" role="img" aria-labelledby="title desc" font-family="'Noto Sans CJK SC','Inter',sans-serif">
+  <title id="title">Checkpoint 异步 Sidecar 架构总览</title>
+  <desc id="desc">准入 webhook 按 label 选中训练 Pod，注入 checkpointd 原生 sidecar 与四个卷；checkpointd 轮询工作卷，把写好的整份 step 目录交给插件进程上传到后端，并把最新一份完整 step 从后端下载后写回工作卷；插件与 checkpointd 之间是 NDJSON over UNIX socket；checkpointd 的日志以 owner Job 名作为对账键，可观测出口只有日志与探针文件。</desc>
+  <defs>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4F46E5"/></marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0D9488"/></marker>
+    <marker id="arrow-sky" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0284C7"/></marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#BE123C"/></marker>
+    <style>
+      text{font-synthesis:none;}
+      .zone{font-size:15px;font-weight:700;fill:#0F172A;}
+      .zone-sub{font-size:11.5px;font-weight:500;fill:#64748B;}
+      .card-title{font-size:14px;font-weight:700;fill:#0F172A;}
+      .card-body{font-size:11.5px;font-weight:500;fill:#64748B;}
+      .halo{fill:none;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round;}
+      .label{font-size:11.5px;font-weight:600;fill:#334155;}
+      .main{fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;}
+      .struct{fill:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;}
+      .side{fill:none;stroke:#BE123C;stroke-width:1;stroke-dasharray:5 4;stroke-linecap:round;stroke-linejoin:round;}
+    </style>
+  </defs>
+
+  <rect width="1480" height="680" fill="#FFFFFF"/>
+
+  <g id="zones">
+    <rect x="36" y="36" width="316" height="400" rx="13" fill="#EEF0FF" stroke="#C7D2FE" stroke-width="1.3"/>
+    <rect x="52" y="50" width="4" height="15" rx="2" fill="#4F46E5"/>
+    <text x="66" y="62" class="zone">① 准入注入</text>
+    <text x="66" y="80" class="zone-sub">按 label 选中 Pod 并校验配置</text>
+
+    <rect x="384" y="36" width="760" height="400" rx="13" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.3"/>
+    <rect x="400" y="50" width="4" height="15" rx="2" fill="#0D9488"/>
+    <text x="414" y="62" class="zone">② 训练 Pod 内</text>
+    <text x="414" y="80" class="zone-sub">checkpointd 编排保存与恢复，插件承担后端读写</text>
+
+    <rect x="1176" y="36" width="268" height="400" rx="13" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1.3"/>
+    <rect x="1192" y="50" width="4" height="15" rx="2" fill="#0284C7"/>
+    <text x="1206" y="62" class="zone">③ 后端存储</text>
+    <text x="1206" y="80" class="zone-sub">S3 兼容对象存储</text>
+
+    <rect x="36" y="468" width="1408" height="180" rx="13" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1.3"/>
+    <rect x="52" y="482" width="4" height="15" rx="2" fill="#BE123C"/>
+    <text x="66" y="494" class="zone">④ 可观测出口</text>
+    <text x="66" y="512" class="zone-sub">只有日志与探针文件，不设立指标</text>
+  </g>
+
+  <g id="admission">
+    <rect x="60" y="112" width="268" height="116" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="78" y="140" class="card-title">MutatingWebhook</text>
+    <text x="78" y="166" class="card-body">按 label 选中 Pod，读 ConfigMap</text>
+    <text x="78" y="188" class="card-body">凭证只写 secretKeyRef 引用</text>
+    <text x="78" y="210" class="card-body">读不到配置时拒绝并写明缺哪一项</text>
+
+    <rect x="60" y="288" width="268" height="124" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="78" y="316" class="card-title">训练 Pod 规格注入</text>
+    <text x="78" y="342" class="card-body">注入 checkpointd 原生 sidecar</text>
+    <text x="78" y="364" class="card-body">注入插件复制容器与四个卷</text>
+    <text x="78" y="386" class="card-body">运行中不能换插件</text>
+  </g>
+
+  <g id="pod">
+    <rect x="408" y="112" width="180" height="116" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="426" y="140" class="card-title">训练程序</text>
+    <text x="426" y="166" class="card-body">按 step 写整份目录</text>
+    <text x="426" y="188" class="card-body">写完 fsync 后建 .done</text>
+
+    <rect x="660" y="112" width="220" height="284" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="678" y="140" class="card-title">checkpointd</text>
+    <text x="678" y="166" class="card-body">轮询工作卷并编排保存</text>
+    <text x="678" y="188" class="card-body">选版本并恢复</text>
+    <text x="678" y="210" class="card-body">管理缓存与保存队列</text>
+    <text x="678" y="232" class="card-body">恢复先于训练容器启动</text>
+    <text x="678" y="254" class="card-body">探针置 ready 才放行</text>
+    <text x="678" y="276" class="card-body">不访问 API server</text>
+    <text x="678" y="298" class="card-body">失败以退出码表达</text>
+    <text x="678" y="320" class="card-body">队列上限 4 份</text>
+    <text x="678" y="342" class="card-body">日志带 task_id、step、rank</text>
+    <text x="678" y="364" class="card-body">日志带 job、plugin、retry</text>
+
+    <rect x="940" y="112" width="204" height="116" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="958" y="140" class="card-title">插件进程</text>
+    <text x="958" y="166" class="card-body">NDJSON over UNIX socket</text>
+    <text x="958" y="188" class="card-body">每次操作起一个子进程</text>
+    <text x="958" y="210" class="card-body">resolve / save / restore</text>
+
+    <rect x="408" y="288" width="180" height="124" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="426" y="316" class="card-title">工作卷</text>
+    <text x="426" y="342" class="card-body">训练程序写</text>
+    <text x="426" y="364" class="card-body">checkpointd 读并删除</text>
+    <text x="426" y="386" class="card-body">挂载点 /checkpoints-work</text>
+
+    <rect x="940" y="288" width="204" height="124" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="958" y="316" class="card-title">缓存卷</text>
+    <text x="958" y="342" class="card-body">保存与恢复后回填副本</text>
+    <text x="958" y="364" class="card-body">.complete 表示副本已落盘</text>
+    <text x="958" y="386" class="card-body">挂载点 /checkpoints-nvme</text>
+  </g>
+
+  <g id="backend">
+    <rect x="1200" y="112" width="220" height="116" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="1218" y="140" class="card-title">对象存储</text>
+    <text x="1218" y="166" class="card-body">键前缀 &lt;prefix&gt;/&lt;task_id&gt;/</text>
+    <text x="1218" y="188" class="card-body">step-&lt;step&gt;/rank-&lt;rank&gt;/</text>
+    <text x="1218" y="210" class="card-body">插件自带 S3 客户端</text>
+
+    <rect x="1200" y="288" width="220" height="124" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="1218" y="316" class="card-title">manifest.json</text>
+    <text x="1218" y="342" class="card-body">提交标记，最后写入</text>
+    <text x="1218" y="364" class="card-body">rank 集合齐才算完整</text>
+    <text x="1218" y="386" class="card-body">由插件生成并校验</text>
+  </g>
+
+  <g id="observable">
+    <rect x="340" y="540" width="440" height="104" rx="10" fill="#FFFFFF" stroke="#BE123C" stroke-width="1.2"/>
+    <text x="358" y="568" class="card-title">日志</text>
+    <text x="358" y="594" class="card-body">唯一对外可观测出口</text>
+    <text x="358" y="616" class="card-body">job 取 owner Job 名，用于跨链路对账</text>
+    <text x="358" y="638" class="card-body">不设立指标端点，不发 Pod 事件</text>
+
+    <rect x="820" y="540" width="620" height="104" rx="10" fill="#FFFFFF" stroke="#BE123C" stroke-width="1.2"/>
+    <text x="838" y="568" class="card-title">探针文件</text>
+    <text x="838" y="594" class="card-body">startupProbe 读它决定放行训练容器</text>
+    <text x="838" y="616" class="card-body">内容为 ready 时放行，其余不放行</text>
+    <text x="838" y="638" class="card-body">探针失败期间训练容器不启动</text>
+  </g>
+
+  <g id="flows">
+    <path class="main" d="M 194 228 L 194 288" stroke="#4F46E5" marker-end="url(#arrow-indigo)"/>
+    <text x="206" y="262" class="halo" stroke="#EEF0FF">校验后注入</text>
+    <text x="206" y="262" class="label">校验后注入</text>
+
+    <path class="main" d="M 328 350 L 366 350 L 366 102 L 720 102 L 720 112" stroke="#4F46E5" marker-end="url(#arrow-indigo)"/>
+    <text x="500" y="102" class="halo" stroke="#ECFDF5" text-anchor="middle">注入 sidecar 与卷</text>
+    <text x="500" y="102" class="label" text-anchor="middle">注入 sidecar 与卷</text>
+
+    <path class="main" d="M 440 228 L 440 288" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="452" y="262" class="halo" stroke="#ECFDF5">写 step 目录</text>
+    <text x="452" y="262" class="label">写 step 目录</text>
+
+    <path class="main" d="M 588 350 L 660 350" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="624" y="344" class="halo" stroke="#ECFDF5" text-anchor="middle">读工作卷</text>
+    <text x="624" y="344" class="label" text-anchor="middle">读工作卷</text>
+
+    <path class="main" d="M 660 382 L 588 382" stroke="#0284C7" marker-end="url(#arrow-sky)"/>
+    <text x="624" y="376" class="halo" stroke="#ECFDF5" text-anchor="middle">写回副本</text>
+    <text x="624" y="376" class="label" text-anchor="middle">写回副本</text>
+
+    <path class="main" d="M 880 160 L 940 160" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="910" y="154" class="halo" stroke="#ECFDF5" text-anchor="middle">NDJSON 帧</text>
+    <text x="910" y="154" class="label" text-anchor="middle">NDJSON 帧</text>
+
+    <path class="main" d="M 880 350 L 940 350" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="910" y="344" class="halo" stroke="#ECFDF5" text-anchor="middle">回填缓存</text>
+    <text x="910" y="344" class="label" text-anchor="middle">回填缓存</text>
+
+    <path class="main" d="M 1144 150 L 1200 150" stroke="#0284C7" marker-end="url(#arrow-sky)"/>
+    <text x="1172" y="144" class="halo" stroke="#FFFFFF" text-anchor="middle">上传分片</text>
+    <text x="1172" y="144" class="label" text-anchor="middle">上传分片</text>
+
+    <path class="main" d="M 1200 200 L 1144 200" stroke="#0284C7" marker-end="url(#arrow-sky)"/>
+    <text x="1172" y="194" class="halo" stroke="#FFFFFF" text-anchor="middle">下载对象</text>
+    <text x="1172" y="194" class="label" text-anchor="middle">下载对象</text>
+
+    <path class="struct" d="M 1310 228 L 1310 288" stroke="#0284C7" marker-end="url(#arrow-sky)"/>
+    <text x="1322" y="262" class="halo" stroke="#F0F9FF">提交标记</text>
+    <text x="1322" y="262" class="label">提交标记</text>
+
+    <path class="side" d="M 700 396 L 700 480 L 500 480 L 500 540" marker-end="url(#arrow-rose)"/>
+    <text x="512" y="494" class="halo" stroke="#FFF1F2">日志与字段</text>
+    <text x="512" y="494" class="label">日志与字段</text>
+
+    <path class="side" d="M 880 396 L 880 424 L 1160 424 L 1160 540" marker-end="url(#arrow-rose)"/>
+    <text x="1172" y="500" class="halo" stroke="#FFF1F2">探针状态</text>
+    <text x="1172" y="500" class="label">探针状态</text>
+  </g>
+</svg>

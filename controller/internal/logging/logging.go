@@ -2,7 +2,7 @@
 //
 // It intentionally exposes only New, Into and From. The handler is the
 // standard library slog JSONHandler; no third-party logging dependency is
-// allowed (D20).
+// allowed (logging.md 的实现落点一节).
 package logging
 
 import (
@@ -19,7 +19,7 @@ import (
 // output; production always writes to stderr like agentd.
 var output io.Writer = os.Stderr
 
-// logSchemaVersion is the public log field schema version (docs/8.1-design.md, "公共字段契约").
+// logSchemaVersion is the public log field schema version (docs/logging.md, "公共字段契约").
 // It only increases; never change the meaning of an existing value.
 const logSchemaVersion = 1
 
@@ -44,11 +44,11 @@ func New(component, version, level string) *slog.Logger {
 	// /debug/loglevel 修改，所有已构造的 handler 立即跟随。
 	lvl, _ := corelog.ParseLevel(level)
 	corelog.Level().Set(lvl)
-	// 采样限流包在脱敏外层:先判断是否值得写,再格式化与脱敏(docs/8.1-design.md 的「级别与采样」一节)。
+	// 采样限流包在脱敏外层:先判断是否值得写,再格式化与脱敏(docs/logging.md 的采样与限流一节)。
 	sampler := corelog.NewControlSampler(component)
 	processSampler.Store(sampler)
 	// 脱敏包在 JSON handler 外层：消息、字符串与 error 属性写出前统一处理，
-	// 调用点不需要逐个调用 Redact（D32）。
+	// 调用点不需要逐个调用 Redact（D82）。
 	handler := corelog.NewSamplingHandler(
 		corelog.NewRedactingHandler(
 			slog.NewJSONHandler(output, &slog.HandlerOptions{Level: corelog.Level()}),

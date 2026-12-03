@@ -127,7 +127,7 @@ func TestCheckpointHandleSelection(t *testing.T) {
 		},
 		{
 			// 老写法 label=enabled 没有特判：按「找名为 enabled 的 ConfigMap」
-			// 处理，读不到即拒绝，这正是 D24 要的效果。
+			// 处理，读不到即拒绝，这正是 D66 要的效果。
 			name:    "legacy label value enabled",
 			mutate:  func(p *corev1.Pod) { p.Labels[CheckpointEnabledLabel] = "enabled" },
 			objects: []runtime.Object{checkpointConfigMap("ckpt-config", nil)},
@@ -460,7 +460,7 @@ func TestCheckpointHandleKeepsWarmupAnnotations(t *testing.T) {
 	}
 }
 
-// D26：JOB 由准入写成字面量供 checkpointd 日志按训练作业对账；裸 Pod 两个
+// D78：JOB 由准入写成字面量供 checkpointd 日志按训练作业对账；裸 Pod 两个
 // label 都没有时写空串而不是省略变量。
 func TestCheckpointHandleInjectsJobEnv(t *testing.T) {
 	cases := []struct {

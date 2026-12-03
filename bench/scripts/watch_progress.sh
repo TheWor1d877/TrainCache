@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 跑分进度哨兵：每 60 秒记一次进度与事件；驱动退出后记完成标记并退出。
 # 用法: watch_progress.sh <结果目录> <驱动pid文件> [驱动日志] [关注族]
-#   结果目录: 正式产物根，形如 ~/tcd/bench/results
+#   结果目录: 正式产物根，取自 bench/config.py 的 RESULTS_DIR
 #   驱动pid文件: 跑批驱动进程号的 pid 文件
 #   驱动日志: 驱动进程的输出日志，用于收尾时取最后一行
 #   关注族: 只在进度行里展开这个族的逐格明细，默认全部族只给汇总
@@ -15,9 +15,12 @@ PIDFILE="${2:?缺驱动pid文件}"
 RUN_LOG="${3:-}"
 FOCUS="${4:-}"
 
+BENCH_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CFG() { python3 "$BENCH_ROOT/config.py" --sh "$1" 2>/dev/null; }
+
 STAMP=$(date +%Y%m%d-%H%M%S)
-# 日志与状态标记落 ~/tcd/bench/logs/，不散在 bench 根目录。
-LOG_DIR="${LOG_DIR:-$HOME/tcd/bench/logs}"
+# 日志与状态标记落 bench/config.py 的 LOGS_DIR，不散在 bench 根目录。
+LOG_DIR="${LOG_DIR:-$(CFG LOGS_DIR)}"
 mkdir -p "$LOG_DIR"
 WATCH_LOG=${WATCH_LOG:-$LOG_DIR/watch-progress-$STAMP.log}
 VOID_MARK=${VOID_MARK:-$LOG_DIR/watch-progress-void.seen}

@@ -8,7 +8,7 @@ import (
 // DataSetSpec declares a published dataset snapshot and the chunk layout the
 // control plane must freeze in status.
 //
-// Chunk numbering is frozen exactly once from this spec (D3/D4): the global
+// Chunk numbering is frozen exactly once from this spec (D64): the global
 // chunk number is the running sum of Shards[].Count in declaration order.
 type DataSetSpec struct {
 	// Endpoint is the S3-compatible endpoint, for example s3.example.com:9000.
@@ -40,7 +40,7 @@ type DataSetSpec struct {
 
 	// AccessibleNodeSelector optionally narrows the default
 	// traincache.io/s3-access=true node set. The label is maintained by humans
-	// and is never written by any TrainCache component (D30).
+	// and is never written by any TrainCache component (D80).
 	// +optional
 	AccessibleNodeSelector *metav1.LabelSelector `json:"accessibleNodeSelector,omitempty"`
 

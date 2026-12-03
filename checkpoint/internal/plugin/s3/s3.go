@@ -3,7 +3,7 @@
 // 远端布局、manifest 与续传状态由 internal/plugin 与 internal/manifest 定义；
 // 本包只负责把本地目录按该布局写入对象存储，并在恢复时校验后原子落位。
 // 插件不复用 core/objectstore：Store 是读路径契约，表达不了分片与跨进程续传
-// （design 10.2 D6）。
+// （design 10.2 D131）。
 package s3
 
 import (
@@ -189,7 +189,7 @@ func loadBackend(raw json.RawMessage) (*backend, error) {
 }
 
 // resolve 把 rank 集合恰好等于 {0 … world_size-1} 且 world_size 份 manifest
-// 全部能 Unmarshal 的 step 视为完整（design 10.2 D25）。latest 从大到小找第一个
+// 全部能 Unmarshal 的 step 视为完整（design 8.2 D135）。latest 从大到小找第一个
 // 完整 step，step 模式只认指定值；两者都把枚举期间看到过的最大多余 rank 编号经
 // MaxExtraRank 带回，供 checkpointd 记 reason=rank_beyond_world_size 的 WARN。
 func resolve(ctx context.Context, b *backend, p plugin.ResolveParams) (plugin.ResolveResult, error) {
@@ -247,7 +247,7 @@ func resolve(ctx context.Context, b *backend, p plugin.ResolveParams) (plugin.Re
 	return plugin.ResolveResult{MaxExtraRank: maxExtra}, nil
 }
 
-// completeStep 按 design 10.2 D25 判完整性：实际存在的 rank 集合必须恰好
+// completeStep 按 design 8.2 D135 判完整性：实际存在的 rank 集合必须恰好
 // 等于 {0 … worldSize-1}。缺任一份判不完整；编号 ≥ worldSize 的已提交份
 // 同样判不完整，经 maxExtra 带回看到过的最大编号（0 表示没有多余份）。
 // 多余份的编号在既有的那一次非递归 LIST 里就能看到，不额外请求；只有真
@@ -311,7 +311,7 @@ func (b *backend) completeStep(ctx context.Context, taskID string, step int64, w
 // committedMaxExtra 确认候选 rank 是否真的提交过：manifest 存在、能解析且
 // task_id/step/rank 与请求相符才算。有意不比对 world_size——副本数变小正是
 // 这里要发现的异常本身，按请求值比对只会把它藏起来。
-// 缺 manifest 是在途半成品，按 D25 不影响完整性。
+// 缺 manifest 是在途半成品，按 D135 不影响完整性。
 func (b *backend) committedMaxExtra(ctx context.Context, taskID string, step int64, candidates []int) (int, error) {
 	maxRank := 0
 	for _, rank := range candidates {

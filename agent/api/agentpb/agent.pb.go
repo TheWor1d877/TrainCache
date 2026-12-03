@@ -839,7 +839,7 @@ func (x *UpdatePreheatResponse) GetMessage() string {
 	return ""
 }
 
-// 8.x 增量:取消任务(幂等)。取消会撤回本任务尚未完成的下载(D62:
+// 8.x 增量:取消任务(幂等)。取消会撤回本任务尚未完成的下载(D47:
 // 取消任务级下载作用域,准入排队与在途块一并退出),已完成块数保留。
 type CancelPreheatRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`

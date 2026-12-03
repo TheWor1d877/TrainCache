@@ -1,5 +1,5 @@
 // Package ordersource 是 OrderSource 的读端:以 mmap 只读方式追读 sidecar 写入的
-// 共享内存 ring(设计《订单源与共享内存》 §5.3 类型与接口、设计《数据格式》 ring 布局;decisionsD22 写端协议、
+// 共享内存 ring(设计《订单源与共享内存》 §5.3 类型与接口、设计《数据格式》 ring 布局;decisionsD29 写端协议、
 // 格式错误指标)。
 //
 // 纯读端、仅标准库:不依赖 core、不依赖 metrics(子模块互不依赖);
@@ -13,7 +13,7 @@
 //     (设计《订单通道降级》);
 //   - 格式不符(magic / version / 几何非法)→ 忽略该文件并计入包级错误计数。
 //
-// Reader 由 svc 装配(发现 = svc 目录轮询 watchDir,见 D22);平台锁定 linux
+// Reader 由 svc 装配(发现 = svc 目录轮询 watchDir,见 D29);平台锁定 linux
 // (syscall.Mmap 直接可用,项目 k8s-only,不写 build tag、不引 x/sys)。
 package ordersource
 

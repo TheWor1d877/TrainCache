@@ -1,4 +1,4 @@
-// Package config 读取并校验网关的运行配置（design 9.1「配置」）。
+// Package config 读取并校验网关的运行配置（design 8.1「配置」）。
 //
 // env 解析 helper 从 agent/svc/config.go 复制而来（envOr/envBool/正整数），
 // 不导出、不抽到 core：网关与 Agent 是两个独立模块，按各自的依赖方向
@@ -15,7 +15,7 @@ import (
 	"strings"
 )
 
-// 默认值逐字来自 design 9.1「配置」。
+// 默认值逐字来自 design 8.1「配置」。
 const (
 	defaultObjstoreEndpoint  = "127.0.0.1:9000"
 	defaultObjstoreBucket    = "traincache"
@@ -27,7 +27,7 @@ const (
 	defaultCacheTotalBytes   = 68719476736 // 64GiB
 )
 
-// env 名（design 9.1「配置」冻结；沿用的是全仓同名键）。
+// env 名（design 8.1「配置」冻结；沿用的是全仓同名键）。
 const (
 	envObjstoreEndpoint    = "TRAINCACHE_OBJSTORE_ENDPOINT"
 	envObjstoreAccessKey   = "TRAINCACHE_OBJSTORE_ACCESS_KEY"
@@ -44,7 +44,7 @@ const (
 	envCacheTotalBytes     = "TRAINCACHE_GATEWAY_CACHE_TOTAL_BYTES"
 )
 
-// Config 是网关进程的完整配置（design 9.1「配置」）。
+// Config 是网关进程的完整配置（design 8.1「配置」）。
 type Config struct {
 	ObjstoreEndpoint  string // TRAINCACHE_OBJSTORE_ENDPOINT，默认 127.0.0.1:9000（不带 scheme）
 	ObjstoreAccessKey string // TRAINCACHE_OBJSTORE_ACCESS_KEY，默认空
@@ -59,15 +59,15 @@ type Config struct {
 	BlockBufferBytes    int    // TRAINCACHE_GATEWAY_BLOCK_BUFFER_BYTES，默认 10485760（正整数）
 	LogLevel            string // TRAINCACHE_LOG_LEVEL，默认 info（未知值退化为 info）
 
-	// 磁盘缓存（D29/D31）。缓存根目录是代码常量，不走 env。
+	// 磁盘缓存（D119/D121）。缓存根目录是代码常量，不走 env。
 	Cache             bool  // TRAINCACHE_GATEWAY_CACHE，默认 true（未设置即开；"1"/"true"/"yes" 开，其余取值关）
 	CacheDatasetBytes int64 // TRAINCACHE_GATEWAY_CACHE_DATASET_BYTES，默认 34359738368（32GiB，正整数）
 	CacheTotalBytes   int64 // TRAINCACHE_GATEWAY_CACHE_TOTAL_BYTES，默认 68719476736（64GiB，正整数，且不小于单 dataset 上限）
 }
 
-// Load 从环境变量加载配置并校验（design 9.1「配置」）：
+// Load 从环境变量加载配置并校验（design 8.1「配置」）：
 // 整数必须 >0，端口必须 1..65535，枚举外的日志级别退化为 info 而不报错。
-// 缓存开关取宽松口径：未设置即开，只有 "1"/"true"/"yes" 为真，其余取值一律当作关（D29）。
+// 缓存开关取宽松口径：未设置即开，只有 "1"/"true"/"yes" 为真，其余取值一律当作关（D119）。
 func Load() (*Config, error) {
 	listen, err := loadListen()
 	if err != nil {
@@ -169,7 +169,7 @@ func envOr(key, def string) string {
 	return def
 }
 
-// envBool 解析布尔 env（design 9.1「配置」口径：TrimSpace 后 "1"/"true"/"yes"，大小写不敏感，为真；
+// envBool 解析布尔 env（design 8.1「配置」口径：TrimSpace 后 "1"/"true"/"yes"，大小写不敏感，为真；
 // 未设置或其余取值一律为假，不报错）。
 func envBool(key string) bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
@@ -213,7 +213,7 @@ func envPositiveInt64(key string, def int64) (int64, error) {
 	return n, nil
 }
 
-// loadCache 读取 TRAINCACHE_GATEWAY_CACHE（D29：默认开，关闭要显式写 false）。
+// loadCache 读取 TRAINCACHE_GATEWAY_CACHE（D119：默认开，关闭要显式写 false）。
 // 未设置或全空白 → true（未设置即开）；"1"/"true"/"yes" 开；其余取值一律当作关，
 // 不报错——与 TRAINCACHE_OBJSTORE_SECURE 同一宽松口径。
 func loadCache() bool {

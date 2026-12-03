@@ -320,7 +320,7 @@ func TestPlacementActionsInvalidInput(t *testing.T) {
 }
 
 // A window that grows from 7 to 8 chunks keeps the same ready_bitmap length
-// (1 byte), so only the reported window block count can detect it (D47).
+// (1 byte), so only the reported window block count can detect it (D97).
 func TestPlacementActionsDetectsWindowChangeWithinSameBitmapByte(t *testing.T) {
 	in := testPlacementInput()
 	in.Windows = [][]*agentpb.ChunkRef{

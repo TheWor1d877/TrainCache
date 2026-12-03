@@ -8,9 +8,9 @@
 # 验收对象是数据，不是流程：每格跑完立即执行硬断言，不符当场终止，不带病跑完。
 # 断言写在脚本里（不是清单里），冒烟与正式轮共用同一份判定口径。
 #
-# 产物落冒烟目录 ~/tcd/bench/smoke/<时间戳>/，与正式产物根 ~/tcd/bench/results/ 分开：
+# 产物落冒烟目录 <数据层>/bench/smoke/<时间戳>/，与正式产物根 <数据层>/bench/results/ 分开：
 # 冒烟用 TRAINCACHE_RESULTS_ROOT 把产物根指到自己的目录，不进正式产物根，
-# 正式轮的行也不会被冒烟行顶掉。日志与失败现场落 ~/tcd/bench/logs/。
+# 正式轮的行也不会被冒烟行顶掉。日志与失败现场落 <数据层>/bench/logs/。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

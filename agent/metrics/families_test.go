@@ -48,19 +48,19 @@ const (
 	prefetchLeadBlocksName       = "traincache_prefetch_lead_blocks"
 	consumptionAdvanceName       = "traincache_consumption_advance_total"
 	fetchBandwidthLimitBytesName = "traincache_fetch_bandwidth_limit_bytes"
-	// D63 订单通道(测试侧独立字面量)。
+	// D48 订单通道(测试侧独立字面量)。
 	ordersourceStatesName = "traincache_agent_ordersources"
 	ordersourceEndedName  = "traincache_agent_ordersource_ended_total"
 	ordersDroppedName     = "traincache_orders_dropped_total"
-	// 9.1 网关线(测试侧独立字面量)。
+	// 8.1 网关线(测试侧独立字面量)。
 	sourceModeName      = "traincache_source_mode"
 	gatewayFallbackName = "traincache_gateway_fallback_total"
 )
 
 // sevenLineFamilies 是 39 个 family → 标签名集合(设计《指标清单》冻结契约;无标签为 nil;
-// 含 R3/R4 新增的 2 个;M4 策略相关 3 个死指标已随策略档位收缩删除)。
-// M9 变更 6 个既有 family 的标签(source/phase/reason/dataset),D44+ 新增 9 个。
-// 9.1 网关线新增 source_mode 与 gateway_fallback_total 2 个(§7.4)。
+// 含 D39/D40 新增的 2 个;M4 策略相关 3 个死指标已随策略档位收缩删除)。
+// M9 变更 6 个既有 family 的标签(source/phase/reason/dataset),D33+ 新增 9 个。
+// 8.1 网关线新增 source_mode 与 gateway_fallback_total 2 个(§7.4)。
 var sevenLineFamilies = map[string][]string{
 	cacheHitsName:             {"dataset", "result", "source", "phase"},
 	cacheMissesName:           {"dataset", "result", "phase"},
@@ -86,7 +86,7 @@ var sevenLineFamilies = map[string][]string{
 	prefetchQueueDepthName: {"priority"},
 	prefetchCursorName:     nil,
 	stageSwitchETAName:     {"dataset"},
-	// D44/D47。
+	// D33/D35。
 	hookReadMissName:             {"reason"},
 	prefetchHitRatioName:         {"dataset"},
 	readStallName:                {"dataset", "phase", "cause"},
@@ -96,14 +96,14 @@ var sevenLineFamilies = map[string][]string{
 	prefetchLeadBlocksName:       {"dataset"},
 	consumptionAdvanceName:       {"dataset", "source"},
 	fetchBandwidthLimitBytesName: {"dataset"},
-	// R3/R4(设计《快照与回收》)。
+	// D39/D40(设计《快照与回收》)。
 	indexSweepSkippedName:                    {"dataset", "reason"},
 	objectstoreConditionalWriteSupportedName: nil,
-	// D63 订单通道。
+	// D48 订单通道。
 	ordersourceStatesName: {"node", "state"},
 	ordersourceEndedName:  {"node", "reason"},
 	ordersDroppedName:     {"reason"},
-	// 9.1 网关线(§7.4)。
+	// 8.1 网关线(§7.4)。
 	sourceModeName:      nil,
 	gatewayFallbackName: {"reason"},
 }
@@ -152,9 +152,9 @@ var sevenLineTypes = map[string]string{
 }
 
 // TestSevenLineFamiliesRegisteredAtStartup:构造后(未打点)gather 恰含 42 个 family
-// (七线 23 + ordersource 格式错误 counter + 钩子帧格式错误 counter +D44 读 miss
-// + M9 的 8 个证据 family + R3/R4 的 2 个 + capacity_bytes 1 个 + D63 订单通道 3 个
-// + 9.1 网关线 2 个);每个 family 的类型与标签名集合与
+// (七线 23 + ordersource 格式错误 counter + 钩子帧格式错误 counter +D33 读 miss
+// + M9 的 8 个证据 family + D39/D40 的 2 个 + capacity_bytes 1 个 + D48 订单通道 3 个
+// + 8.1 网关线 2 个);每个 family 的类型与标签名集合与
 // 冻结清单一致,且靠构造预置自启动即有子指标(dataset 类预置值全为归并值 other;
 // agent_up=1 / agent_degraded=0 取 Config.Node)。
 func TestSevenLineFamiliesRegisteredAtStartup(t *testing.T) {
@@ -162,7 +162,7 @@ func TestSevenLineFamiliesRegisteredAtStartup(t *testing.T) {
 	snap := snapshotFamilies(t, r)
 
 	if len(snap) != 42 {
-		t.Fatalf("注册表 family 数 = %d, want 42(七线 23 + D23 + D33 + D44 + M9 8 个 + R3/R4 2 个 + M-debug-1 capacity_bytes 1 个 + D63 订单通道 3 个 + 9.1 网关线 2 个);实际 %v",
+		t.Fatalf("注册表 family 数 = %d, want 42(七线 23 + D63 三族 + M9 8 个 + D39/D40 2 个 + M-debug-1 capacity_bytes 1 个 + D48 订单通道 3 个 + 8.1 网关线 2 个);实际 %v",
 			len(snap), slices.Sorted(maps.Keys(snap)))
 	}
 	for _, name := range []string{ordersourceFormatErrorsName, hookFormatErrorsName} {
@@ -672,7 +672,7 @@ func TestEvidenceFamilyBuckets(t *testing.T) {
 	}
 }
 
-// TestEvidencePointValues:D44 新增 family 的打点值逐项校验。
+// TestEvidencePointValues:D33 新增 family 的打点值逐项校验。
 func TestEvidencePointValues(t *testing.T) {
 	r := metrics.New(metrics.Config{DatasetWhitelist: []string{"a-track"}})
 

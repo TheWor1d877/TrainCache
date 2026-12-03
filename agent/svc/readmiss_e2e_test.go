@@ -1,6 +1,6 @@
 package svc
 
-// readmiss_e2e_test.go:M8/D44 read_miss 端到端(不做纯函数伪造)。
+// readmiss_e2e_test.go:M8/D33 read_miss 端到端(不做纯函数伪造)。
 //
 // 用真实 HookSock(Unix datagram)+ 最小可用 Agent 装配(真实 core:objectstore.Mock、
 // 临时 CAS、fetch.Fetcher、PrefetchManager)直写 socket 发送 read_miss,断言:

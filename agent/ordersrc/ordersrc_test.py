@@ -119,7 +119,7 @@ class OrdersrcTest(unittest.TestCase):
                              f.read(slot_size - SLOT_HEADER_SIZE - n))
 
     def test_second_run_increments_generation_and_seq(self):
-        """再次运行 = writer 重启:generation +1、write_seq 续增(D22),旧槽不被覆盖。"""
+        """再次运行 = writer 重启:generation +1、write_seq 续增(D29),旧槽不被覆盖。"""
         common = ["--pod-uid", "pod-a", "--orders-dir", self.dir,
                   "--slot-size", "256", "--slot-count", "2"]
 
@@ -145,7 +145,7 @@ class OrdersrcTest(unittest.TestCase):
         self.assertEqual("b-track", json.loads(p2)["dataset"])
 
     def test_same_generation_heartbeat_keeps_generation_and_advances_seq(self):
-        """--same-generation = 同一写端会话的续写:代际不变、write_seq 续增(D22/D57)。
+        """--same-generation = 同一写端会话的续写:代际不变、write_seq 续增(D29/D42)。
 
         心跳 bump 代际会被读端判成 sidecar 重启并按 design §7.4 重放订单,于是每 10s
         一次虚假的阶段切换;续写必须留在当前代际。"""

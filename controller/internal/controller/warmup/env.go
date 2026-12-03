@@ -8,7 +8,7 @@ import (
 	traincachev1alpha1 "traincache/controller/api/v1alpha1"
 )
 
-// DataLoader 日志与钩子所需的环境变量（docs/8.1-design.md §4.3 冻结契约）。
+// DataLoader 日志与钩子所需的环境变量（docs/logging.md 的 DataLoader 上下文契约一节 冻结契约）。
 // webhook 在准入时写入；训练侧只读，缺失即降级为仅本地日志。
 const (
 	EnvTask              = "TRAINCACHE_TASK"                // <namespace>/<warmupTaskName>

@@ -84,7 +84,7 @@ func TestSubmittedLedgerOnlyCountsHeldTasks(t *testing.T) {
 	observations := map[readinessKey]AgentTaskObservation{
 		{podIndex: 0, node: "n1"}: {Held: true, Generation: 7, WindowBlocks: 2},
 		// Cancel marks a task without deleting it; the Agent still answers, but
-		// it is not holding anything (docs/6.2 D55).
+		// it is not holding anything (docs/6.2 D41).
 		{podIndex: 0, node: "n2"}: {Generation: 7, WindowBlocks: 2},
 		// n3 answered nothing, so it is absent from the map.
 	}
@@ -133,7 +133,7 @@ func contains(values []string, value string) bool {
 	return false
 }
 
-// TestReconcileKeepsIncumbentWhileCandidatesAdvance is the D45 gate: the wide
+// TestReconcileKeepsIncumbentWhileCandidatesAdvance is the D95 gate: the wide
 // preheat leaves a task on every candidate, their counts advance together, and
 // a strict c_ij argmax handed the slot to whichever node landed a block first.
 // One hand costs a Submit plus a Cancel, and the resubmitted node restarts its
@@ -219,7 +219,7 @@ func otherColumn(table [][]int32, node string, candidates []string) int32 {
 	return -1
 }
 
-// TestResubmitAcceptsRestartedSeq is the D46 gate: a legitimate hand re-creates
+// TestResubmitAcceptsRestartedSeq is the D96 gate: a legitimate hand re-creates
 // the task on the new node, and the Agent restarts its seq counter at 1. The
 // old per-pair high-water mark used to discard every later report, so the gate
 // kept reading the frozen value (31 of 128) while the node finished the window.

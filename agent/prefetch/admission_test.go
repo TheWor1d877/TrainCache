@@ -64,7 +64,7 @@ func TestDemandBypassesSpeculativeQuota(t *testing.T) {
 	waitForDone(t, p)
 }
 
-// TestPreheatUsesSpeculativeAdmission:显式预热与邻域预取同档,走预铺准入(D70)——
+// TestPreheatUsesSpeculativeAdmission:显式预热与邻域预取同档,走预铺准入(D51)——
 // 预铺半额任务槽(这里 MaxTasks=2 → 1 槽)被占满后第二块停在门外,训练进程有没有开始
 // 消费都不改变分档;只有需求补块才走在读准入(对照 TestDemandBypassesSpeculativeQuota)。
 func TestPreheatUsesSpeculativeAdmission(t *testing.T) {
@@ -87,7 +87,7 @@ func TestPreheatUsesSpeculativeAdmission(t *testing.T) {
 	p := env.newPrefetcher(Config{Lookahead: 1, OnP0Done: func(ChunkRef, error) { done <- struct{}{} }})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	// 播种 dataset(D25 键需要),不产生阶段任务。
+	// 播种 dataset(D31 键需要),不产生阶段任务。
 	if _, err := p.OnStageSwitch(ctx, ConsumeOrder{Dataset: testDataset, StageID: "preheat-seed"}); err != nil {
 		t.Fatalf("播种 OnStageSwitch: %v", err)
 	}

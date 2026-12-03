@@ -37,7 +37,7 @@ type PreheatTasks struct {
 	// 以 COW 整体替换,回调路径无锁读)。
 	byDataset atomic.Pointer[map[string][]*preheatTask]
 
-	// logAgg 是 60s 汇总聚合器(8.1 §4.2;装配期注入一次,任务创建时带到 task 上)。
+	// logAgg 是 60s 汇总聚合器(logging.md 的汇总行一节;装配期注入一次,任务创建时带到 task 上)。
 	logAgg *logagg.Aggregator
 }
 
@@ -90,7 +90,7 @@ type preheatTask struct {
 	state     atomic.Int32 // agentpb.PreheatStatus_State
 	updatedAt atomic.Int64 // UnixNano(每次计数/状态变更刷新)
 
-	// dlCtx/dlCancel 是本任务下载的生存期作用域(D62,Submit 受理时结,任务出表或
+	// dlCtx/dlCancel 是本任务下载的生存期作用域(D47,Submit 受理时结,任务出表或
 	// CancelPreheat 时取消;pm 为 nil 的单测装配里保持零值)。
 	dlCtx    context.Context
 	dlCancel context.CancelFunc
@@ -101,7 +101,7 @@ type preheatTask struct {
 	logAgg *logagg.Aggregator
 }
 
-// attachScope 结本任务的下载作用域(D62);无预取管理器(仅测试装配)时不结。
+// attachScope 结本任务的下载作用域(D47);无预取管理器(仅测试装配)时不结。
 func (t *preheatTask) attachScope(pm *PrefetchManager) {
 	if pm == nil {
 		return
@@ -109,7 +109,7 @@ func (t *preheatTask) attachScope(pm *PrefetchManager) {
 	t.dlCtx, t.dlCancel = pm.PreheatScope()
 }
 
-// cancelDownloads 撤回本任务尚未完成的下载(D62):取消作用域后,卡在 core fetch
+// cancelDownloads 撤回本任务尚未完成的下载(D47):取消作用域后,卡在 core fetch
 // 准入排队里的块在各自的 ctx 边界退出。未结作用域时是空操作。
 func (t *preheatTask) cancelDownloads() {
 	if t.dlCancel != nil {
@@ -130,7 +130,7 @@ func newPreheatTask(taskID, node string, req preheatRequest) *preheatTask {
 	return t
 }
 
-// flushDownloadSummary 在任务终态时提前输出本任务的下载汇总(8.1 §4.2“任务结束时
+// flushDownloadSummary 在任务终态时提前输出本任务的下载汇总(logging.md 的汇总行一节“任务结束时
 // 或窗口到期时”);无下载记录时不产生日志,窗口到期由聚合器兜底。
 func (t *preheatTask) flushDownloadSummary() {
 	if t.logAgg != nil {
@@ -181,7 +181,7 @@ func (t *preheatTask) claim(ref prefetch.ChunkRef, err error) bool {
 	return true
 }
 
-// unfinishedRefs 返回窗口里尚未收到完成回调的唯一块(D62 撤回入参;保持窗口顺序,
+// unfinishedRefs 返回窗口里尚未收到完成回调的唯一块(D47 撤回入参;保持窗口顺序,
 // 重复 ref 只出一份)。取消作用域后这些块在各自的 ctx 边界退出;已完成的块不在其中。
 func (t *preheatTask) unfinishedRefs() []prefetch.ChunkRef {
 	t.mu.Lock()
@@ -381,7 +381,7 @@ func (t *PreheatTasks) Submit(ctx context.Context, req *agentpb.SubmitPreheatReq
 				}, nil
 			}
 			return nil, status.Errorf(codes.AlreadyExists,
-				"task_id %q 已存在且内容不同(D7 任务引用)", taskID)
+				"task_id %q 已存在且内容不同(D59 任务引用)", taskID)
 		}
 		// 已取消任务:同名同代际(或更高)再 Submit 视为新任务(A.2)。
 		delete(t.tasks, taskID)
@@ -406,7 +406,7 @@ func (t *PreheatTasks) Submit(ctx context.Context, req *agentpb.SubmitPreheatReq
 		}, nil
 	}
 
-	// 3.5) 结本任务的下载作用域(D62):此后入队的块都挂在它下面,CancelPreheat 或
+	// 3.5) 结本任务的下载作用域(D47):此后入队的块都挂在它下面,CancelPreheat 或
 	//      任务出表都能把它们从 core fetch 的准入排队里叫醒。
 	tk.attachScope(t.pm)
 
@@ -445,7 +445,7 @@ func (t *PreheatTasks) Submit(ctx context.Context, req *agentpb.SubmitPreheatReq
 	}, nil
 }
 
-// Update 处理 UpdatePreheat(8.xD55):校验 → 代际 → 全量替换 chunks(位序=本次
+// Update 处理 UpdatePreheat(8.xD41):校验 → 代际 → 全量替换 chunks(位序=本次
 // 请求顺序,旧位图重置、seq++)→ 唯一 ref 入 P0;已落盘块不清理,在途请求不取消。
 // 空 chunks 视为清空窗口(总数为 0,立即 DONE)。返回 accepted 表示窗口已替换;
 // 入队失败置 ERROR,状态经 GetPreheatStatus 可见。
@@ -510,7 +510,7 @@ func (t *PreheatTasks) Update(ctx context.Context, req *agentpb.UpdatePreheatReq
 	}, nil
 }
 
-// Cancel 处理 CancelPreheat(8.x D55 + D62):标记取消并撤回本任务尚未完成的下载
+// Cancel 处理 CancelPreheat(8.x D41 + D47):标记取消并撤回本任务尚未完成的下载
 // (取消任务级作用域 ctx,准入排队与在途块一并退出);已完成的块数保留。
 // 幂等(重复 Cancel/任务不存在均 accepted=true)。低 generation → FailedPrecondition。
 func (t *PreheatTasks) Cancel(ctx context.Context, req *agentpb.CancelPreheatRequest) (*agentpb.CancelPreheatResponse, error) {
@@ -541,11 +541,11 @@ func (t *PreheatTasks) Cancel(ctx context.Context, req *agentpb.CancelPreheatReq
 	}
 	tk.advanceGeneration(req.GetGeneration())
 	tk.canceled.Store(true)
-	// 「停止调度新块」(docs/7.1-design.md《预热接口增量契约》的 CancelPreheat 语义,D62):撤回=取消本任务的下载生存期 ctx,
+	// 「停止调度新块」(docs/7.1-design.md《预热接口增量契约》的 CancelPreheat 语义,D47):撤回=取消本任务的下载生存期 ctx,
 	// 卡在 core fetch 准入门口的块立刻退出;已在途的块不保证跑完。
 	pending := len(tk.unfinishedRefs())
 	tk.cancelDownloads()
-	slog.Info("preheat: 任务取消(撤回未完成的下载,D62)",
+	slog.Info("preheat: 任务取消(撤回未完成的下载,D47)",
 		"task_id", taskID, "generation", tk.generation.Load(), "state", tk.stateNow().String(),
 		"withdrawn_blocks", pending)
 	return &agentpb.CancelPreheatResponse{Accepted: true}, nil
@@ -668,7 +668,7 @@ func (t *PreheatTasks) expireLocked(now time.Time) {
 			}
 			expired[tk] = struct{}{}
 			delete(t.tasks, id)
-			tk.cancelDownloads() // 出表连带撤回残留下载、释放作用域(D62)
+			tk.cancelDownloads() // 出表连带撤回残留下载、释放作用域(D47)
 			slog.Info("preheat: 任务记录过 TTL 清理", "task_id", id, "dataset", tk.req.dataset,
 				"state", tk.stateNow().String(), "ttl", taskTTL)
 		}
@@ -752,7 +752,7 @@ func (t *preheatTask) resetWindow(chunks, enq []prefetch.ChunkRef, priority agen
 	t.total.Store(int64(len(enq)))
 	t.completed.Store(0)
 	t.failed.Store(0)
-	t.seq.Add(1) // 位图重置 → seq 递增(D56)
+	t.seq.Add(1) // 位图重置 → seq 递增(D41)
 	t.state.Store(int32(agentpb.PreheatStatus_QUEUED))
 	t.mu.Unlock()
 	t.touch()
@@ -780,7 +780,7 @@ func (t *PreheatTasks) removeDatasetLocked(tk *preheatTask) {
 
 // drop 撤销登记(块列表解析失败:不留半成品任务,客户端可原样重试同一 task_id)。
 func (t *PreheatTasks) drop(taskID string, tk *preheatTask) {
-	tk.cancelDownloads() // 出表即撤回残留下载,同时释放作用域(D62)
+	tk.cancelDownloads() // 出表即撤回残留下载,同时释放作用域(D47)
 	t.mu.Lock()
 	if cur, ok := t.tasks[taskID]; ok && cur == tk {
 		delete(t.tasks, taskID)

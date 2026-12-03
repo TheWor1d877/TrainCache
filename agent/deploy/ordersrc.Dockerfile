@@ -1,5 +1,5 @@
 # traincache-ordersrc:ConsumeOrder 最小写端 sidecar 镜像(design 7.1 §8 训练 Pod 侧;
-# 脚本 agent/ordersrc/ordersrc.py,D22 冻结 ring 布局,仅标准库依赖)。
+# 脚本 agent/ordersrc/ordersrc.py,D29 冻结 ring 布局,仅标准库依赖)。
 #
 # 构建(仓库根为构建上下文):
 #   docker build -f agent/deploy/ordersrc.Dockerfile -t traincache-ordersrc:dev .

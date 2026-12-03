@@ -146,7 +146,7 @@ func TestSweepKeepsLiveBlocks(t *testing.T) {
 
 // TestSweepRemovesOrphans：CURRENT + 最近 1 个快照（RetainSnapshots=2）之外的对象被
 // 回收——3 次 Commit 后第一次快照出窗口：其 manifest 与不再被引用的分片被删；被后续
-// 保留快照复用的分片（D18 完整键指向 s1 目录）跨窗口保留。本地副本按节点口径回收
+// 保留快照复用的分片（D14 完整键指向 s1 目录）跨窗口保留。本地副本按节点口径回收
 // （LocalGC）：活块 = CURRENT 引用的块 ∪ 有效 claim 保护的块，仅被窗口内旧快照引用、
 // 无 claim 的块（b1）本地副本同样被回收。
 func TestSweepRemovesOrphans(t *testing.T) {
@@ -188,7 +188,7 @@ func TestSweepRemovesOrphans(t *testing.T) {
 		t.Fatalf("无复用分片：m1 = %+v, m3 = %+v", m1.Shards, m3.Shards)
 	}
 	if !strings.HasPrefix(reusedKey, SnapshotPrefix(dataset, s1)) {
-		t.Fatalf("复用分片键 %q 不在 s1 目录下（D18 复用语义不符）", reusedKey)
+		t.Fatalf("复用分片键 %q 不在 s1 目录下（D14 复用语义不符）", reusedKey)
 	}
 	droppedKey := ""
 	for _, r1 := range m1.Shards {
@@ -238,7 +238,7 @@ func TestSweepRemovesOrphans(t *testing.T) {
 		t.Fatalf("窗口外未复用分片 %q 未被删除", droppedKey)
 	}
 	if !objectExists(t, env.store, reusedKey) {
-		t.Fatalf("复用分片 %q 被误删（违反 D18）", reusedKey)
+		t.Fatalf("复用分片 %q 被误删（违反 D14）", reusedKey)
 	}
 	// 保留窗口内 s2/s3 的 manifest 与其全部分片在。
 	for _, id := range []string{s2, s3} {

@@ -9,8 +9,8 @@
 #     --cache-dir /cache --cache-size <容量>,/cache 挂自节点 hostPath /var/cache/jfs
 #   * 训练 Pod:读 /mnt/jfs 下的 shard-*.tar(经 FUSE)
 #
-# 冷启动语义:mount Pod 的缓存是节点 hostPath /var/cache/jfs(D24),冷态由 cold_reset 清空后空缓存启动,
-# 首次读取全回源 MinIO。缓存不随 Pod 销毁而消失,预热成果能活到 train-job 消费(D24)。
+# 冷启动语义:mount Pod 的缓存是节点 hostPath /var/cache/jfs(docs/4.3 的缓存跨 Pod 持久一节),冷态由 cold_reset 清空后空缓存启动,
+# 首次读取全回源 MinIO。缓存不随 Pod 销毁而消失,预热成果能活到 train-job 消费(docs/4.3 的缓存跨 Pod 持久一节)。
 # 热启动:先跑 warm.sh 做 juicefs warmup,再跑训练。
 #
 # 幂等:Redis/mount/训练 Pod 已存在则跳过。

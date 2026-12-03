@@ -325,7 +325,7 @@ func mustHookEventually(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-// —— M8/D44:read_miss 帧(D44)——
+// —— M8/D33:read_miss 帧——
 
 // missRec 是一次 Miss handler 调用记录(读循环单 goroutine 顺序调用)。
 type missRec struct {
@@ -403,7 +403,7 @@ func TestHookSockReadMissFrame(t *testing.T) {
 	}
 }
 
-// —— M9/D47:read_stall 帧 ——
+// —— M9/D35:read_stall 帧 ——
 
 // stallRec 是一次 Stall handler 调用记录(读循环单 goroutine 顺序调用)。
 type stallRec struct {

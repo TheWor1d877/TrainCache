@@ -15,7 +15,7 @@ type ID string
 func FromEnv() (ID, error) {
 	name := strings.TrimSpace(os.Getenv("NODE_NAME"))
 	if name == "" {
-		return "", errors.New("nodeid: 环境变量 NODE_NAME 缺失或为空(decisions D8:启动校验必填)")
+		return "", errors.New("nodeid: 环境变量 NODE_NAME 缺失或为空(decisions D61:启动校验必填)")
 	}
 	return ID(name), nil
 }

@@ -59,7 +59,7 @@ func NewMutatingWebhookConfiguration(name, namespace, serviceName string, caBund
 				&metav1.LabelSelector{MatchLabels: map[string]string{
 					warmup.WarmupEnabledLabel: warmup.WarmupEnabledValue,
 				}}),
-			// objectSelector 用 Exists 而不是限定取值（D24）：label 值是
+			// objectSelector 用 Exists 而不是限定取值（D66）：label 值是
 			// 每个任务的 ConfigMap 名，不可枚举，限定取值时写错值的 Pod 会
 			// 静默绕过 webhook；键存在即进准入，值的合法性由 mutator 判。
 			entry(CheckpointWebhookName, MutateCheckpointPath, admissionregistrationv1.Fail, 10,

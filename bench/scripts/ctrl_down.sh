@@ -6,7 +6,7 @@
 # Secret。保留:
 #   * namespace traincache 及其中的工作负载 ConfigMap(trace/ordersrc)
 #   * kind 集群本体与 MinIO PVC
-#   * ~/tcd 下的全部数据与产物
+#   * 数据层下的全部数据与产物
 #
 # 删 CRD 会连带回收其 CR 实例(datasets.traincache.io、warmuptasks.traincache.io)。
 #
@@ -38,7 +38,7 @@ run() {
   "$@" || FAILED=1
 }
 
-echo "== 拆除 TrainCache 控制面(ns=$NS,保留集群与 ~/tcd 数据) =="
+echo "== 拆除 TrainCache 控制面(ns=$NS,保留集群与数据层数据) =="
 
 # 工作负载
 run kubectl -n "$NS" delete deployment traincache-controller-manager traincache-webhook \
@@ -86,4 +86,4 @@ if [ "$FAILED" -ne 0 ]; then
   echo "== ctrl_down 有删除失败项,请检查输出 ==" >&2
   exit 1
 fi
-echo "== 控制面已拆除;namespace/$NS、kind 集群与 ~/tcd 数据保留 =="
+echo "== 控制面已拆除;namespace/$NS、kind 集群与数据层数据保留 =="

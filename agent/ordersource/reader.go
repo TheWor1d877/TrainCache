@@ -23,14 +23,14 @@ const (
 	slotHeaderSize = 12     // 每槽头:seq int64 + len int32,其后为 payload
 )
 
-// 几何 sanity 上限(decisions D22):越界视为 invalid,按 version 类计格式错误。
+// 几何 sanity 上限(decisions D29):越界视为 invalid,按 version 类计格式错误。
 const (
 	minSlotSize  = 16
 	maxSlotSize  = 64 << 20 // 64 MiB
 	maxSlotCount = 1024
 )
 
-// pollInterval 是 Reader 内部 poll 周期(D22:200ms;发现由 svc 1s 目录轮询承担)。
+// pollInterval 是 Reader 内部 poll 周期(D29:200ms;发现由 svc 1s 目录轮询承担)。
 // 包内变量,白盒测试可改小。
 var pollInterval = 200 * time.Millisecond
 
@@ -43,7 +43,7 @@ type ringHeader struct {
 }
 
 // parseHeader 解析头字节;kind 非空表示格式错误,取值 errKindMagic / errKindVersion:
-// magic 读不出或不符 → magic;version / 几何非法 → version(D22 计数口径)。
+// magic 读不出或不符 → magic;version / 几何非法 → version(D29 计数口径)。
 func parseHeader(b []byte) (ringHeader, string) {
 	if len(b) < len(ringMagic) || string(b[:len(ringMagic)]) != ringMagic {
 		return ringHeader{}, errKindMagic
@@ -77,7 +77,7 @@ type subscription struct {
 // poll goroutine 由 NewReader 启动、Close 停止。
 type Reader struct {
 	ringPath string
-	watchDir string // svc 侧发现目录(D22:发现 = svc 轮询);本包只读 ringPath
+	watchDir string // svc 侧发现目录(D29:发现 = svc 轮询);本包只读 ringPath
 
 	mu      sync.Mutex
 	done    chan struct{} // Close 时关闭:通知 poll goroutine 退出
@@ -94,7 +94,7 @@ type Reader struct {
 	lastReadSeq int64  // 已追读到的 write_seq
 	badKind     string // 当前文件已计数的坏头 kind(""/magic/version:同一坏头状态只计一次)
 
-	lastAdvance time.Time // 最近一次观察到 write_seq 推进的本地时间(D29;零值 = 从未推进)
+	lastAdvance time.Time // 最近一次观察到 write_seq 推进的本地时间(D48;零值 = 从未推进)
 
 	cur         ConsumeOrder
 	hasCur      bool
@@ -108,7 +108,7 @@ type Reader struct {
 var _ OrderSource = (*Reader)(nil)
 
 // NewReader 构造读端并做一次同步初始快照,随后启动内部 poll goroutine。
-// ringPath 是 sidecar 的 ring 文件;watchDir 是 svc 侧发现目录(D22:发现 = svc 目录轮询
+// ringPath 是 sidecar 的 ring 文件;watchDir 是 svc 侧发现目录(D29:发现 = svc 目录轮询
 // *.ring 后为新文件构造 Reader),本包不扫目录。
 //
 // 初始快照按"不重放"约定:启动时读到的当前订单只置 cur 与去重基线,不向订阅通道推送
@@ -168,7 +168,7 @@ func (r *Reader) Missing() bool {
 // Generation 返回最近观察到的 writer_generation(锁下读取):取自最近一次有效头,
 // 代际变化后随新头更新。未接入有效头(文件缺失 / 头非法)或 Reader 已关闭时返回 0。
 // 0 表示尚无可用代际,写端代际恰为 0 时无法区分。供 svc 按 (generation, payload)
-// 去重与每源状态机使用(设计《订单通道降级》 / decisionsD63)。
+// 去重与每源状态机使用(设计《订单通道降级》 / decisionsD48)。
 func (r *Reader) Generation() int64 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -372,7 +372,12 @@ func (r *Reader) readSlotLocked(h ringHeader, seq int64) (ConsumeOrder, []byte, 
 	slotSize := int64(h.slotSize)
 	off := int64(ringHeaderSize) + ((seq-1)%int64(h.slotCount))*slotSize
 	if off+slotHeaderSize > int64(len(r.data)) {
-		return ConsumeOrder{}, nil, slotRetry // 映射未覆盖该槽(文件尚未长到位)
+		// 映射未覆盖该槽:本轮映射取自轮询开始时的文件尺寸,写端扩文件并提交头之后
+		// 会出现这种落后。头里的写序号所指槽一定已落在文件里(写端先扩文件后提交头),
+		// 文件已变长 → 重新映射后重读一次。
+		if !r.remapIfGrownLocked() || off+slotHeaderSize > int64(len(r.data)) {
+			return ConsumeOrder{}, nil, slotRetry // 映射未覆盖该槽(文件尚未长到位)
+		}
 	}
 	if gotSeq := int64(binary.LittleEndian.Uint64(r.data[off : off+8])); gotSeq != seq {
 		return ConsumeOrder{}, nil, slotRetry // 陈旧槽 / 写入未落定
@@ -468,7 +473,7 @@ func (r *Reader) refreshFileLocked() bool {
 		return false
 	}
 	if !os.SameFile(st, fst) {
-		// 文件已删除重建:fd 仍指向旧 inode,重新 open/mmap(D22:代际检测兜底)。
+		// 文件已删除重建:fd 仍指向旧 inode,重新 open/mmap(D29:代际检测兜底)。
 		r.detachLocked()
 		return r.openLocked()
 	}
@@ -523,6 +528,24 @@ func (r *Reader) remapLocked(size int64) {
 		return
 	}
 	r.data = data
+}
+
+// remapIfGrownLocked 重新 stat 当前 ring 文件:文件比当前映射长(写端已扩)→ 重新 mmap,
+// 返回是否重新映射。文件未变长、stat 失败或 mmap 失败时保持现有映射。
+func (r *Reader) remapIfGrownLocked() bool {
+	if r.f == nil {
+		return false
+	}
+	st, err := r.f.Stat()
+	if err != nil {
+		slog.Warn("ordersource: fstat ring 失败", "path", r.ringPath, "err", err)
+		return false
+	}
+	if st.Size() <= int64(len(r.data)) {
+		return false
+	}
+	r.remapLocked(st.Size())
+	return r.data != nil
 }
 
 // detachLocked 解除当前文件(munmap + 关 fd)并重置附着状态;坏头计数随新状态重新开始。

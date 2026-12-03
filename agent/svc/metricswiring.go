@@ -1,6 +1,6 @@
 package svc
 
-// metricswiring.go:M8/M9 新增 Registry 打点的集中适配(D44/D47)。
+// metricswiring.go:M8/M9 新增 Registry 打点的集中适配(D33/D35)。
 // 数据源现有的取实测值,没有的传零值/跳过;业务判定留给各 stub(M8/M9 填写)。
 //
 // M9 落地:bandwidth_limit 取 core/fetch 实际生效上限;命中 source/phase 经
@@ -73,7 +73,7 @@ func (a *Agent) cachePhase(dataset string) string {
 }
 
 // reportSingleflightMerged 是 core/fetch OnMerge 回调:仅等待者路径触发(leader 不计),
-// 从D25 键解析 dataset 后计数;解析失败(非 <dataset>/blocks/... 布局)忽略。
+// 从D31 键解析 dataset 后计数;解析失败(非 <dataset>/blocks/... 布局)忽略。
 func (a *Agent) reportSingleflightMerged(key string) {
 	if a.Metrics == nil {
 		return
@@ -85,7 +85,7 @@ func (a *Agent) reportSingleflightMerged(key string) {
 	a.Metrics.IncFetchSingleflightMerged(dataset)
 }
 
-// datasetFromBlockKey 从 D25 键 <dataset>/blocks/<path>#<chunk> 提取 dataset。
+// datasetFromBlockKey 从 D31 键 <dataset>/blocks/<path>#<chunk> 提取 dataset。
 func datasetFromBlockKey(key string) (string, bool) {
 	dataset, rest, ok := strings.Cut(key, "/blocks/")
 	if !ok || dataset == "" || rest == "" {

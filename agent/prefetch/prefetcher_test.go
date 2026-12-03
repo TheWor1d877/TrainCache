@@ -1,7 +1,7 @@
 package prefetch
 
 // 本文件是 prefetch 的白盒/集成测试(6.2 预取参数、 prefetch 通用完成回调
-// 与 D45 跨队列去重的场景):契约路径用真实 core 组合
+// 与 D34 跨队列去重的场景):契约路径用真实 core 组合
 // (objectstore.Mock + cas.Store + fetch.Fetcher + index.Catalog)验证,时序敏感场景经
 // 非导出钩子(grab/now)注入逐块放行闸与假时钟,断言不依赖 goroutine 调度顺序;
 // 等待一律带 deadline 轮询,不用裸 sleep。
@@ -52,7 +52,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 }
 
 // countingStore 包装 objectstore.Mock,记录 Get 调用的对象键(断言"本地命中零下载"
-// 与 D25 键布局用);holdKey 提供按精确键的源站 Get 在途闸(回源线打点断言:卡住一次
+// 与 D31 键布局用);holdKey 提供按精确键的源站 Get 在途闸(回源线打点断言:卡住一次
 // 真实下载,观察 inflight 打点)。
 type countingStore struct {
 	*objectstore.Mock
@@ -111,7 +111,7 @@ func (s *countingStore) getKeys() []string {
 	return slices.Clone(s.keys)
 }
 
-// blockGets 返回源站 Get 中属于数据块(D25 键 <dataset>/blocks/...)的键;
+// blockGets 返回源站 Get 中属于数据块(D31 键 <dataset>/blocks/...)的键;
 // 索引元数据(manifest/shard/CURRENT)的读取是 Catalog 正常行为,不计入"下载"。
 func blockGets(s *countingStore) []string {
 	var out []string
@@ -125,7 +125,7 @@ func blockGets(s *countingStore) []string {
 
 var _ objectstore.Store = (*countingStore)(nil)
 
-// expectedBlockKey 按 D25 字面量构造数据块源站对象键(<dataset>/blocks/<path>#<chunk>),
+// expectedBlockKey 按 D31 字面量构造数据块源站对象键(<dataset>/blocks/<path>#<chunk>),
 // 独立于实现,防键布局漂移。
 func expectedBlockKey(dataset string, ref ChunkRef) string {
 	return dataset + "/blocks/" + ref.Path + "#" + strconv.FormatInt(ref.Chunk, 10)
@@ -137,7 +137,7 @@ type blockSpec struct {
 	chunk   int64
 	content string
 	local   bool // true = 提交后留在本地 CAS(本地命中);false = Evict(需下载)
-	source  bool // true = 内容放入源站对象(D25 键),供下载路径使用
+	source  bool // true = 内容放入源站对象(D31 键),供下载路径使用
 }
 
 // testEnv 是测试装置:计数 Mock 源站 + 临时目录 CAS + fetch.Fetcher + 已 Refresh 的
@@ -1004,9 +1004,9 @@ func TestLocalHitSkipsDownload(t *testing.T) {
 	}
 }
 
-// TestDownloadOnLocalMissUsesD25Key:Open ErrNotFound → 经 fetch.Fetch 下载,
-// 对象键为 D25 布局 <dataset>/blocks/<path>#<chunk>;下载后块落本地。
-func TestDownloadOnLocalMissUsesD25Key(t *testing.T) {
+// TestDownloadOnLocalMissUsesD31Key:Open ErrNotFound → 经 fetch.Fetch 下载,
+// 对象键为 D31 布局 <dataset>/blocks/<path>#<chunk>;下载后块落本地。
+func TestDownloadOnLocalMissUsesD31Key(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	env := newTestEnv(t, []blockSpec{
 		{path: "r0.tar", chunk: 3, content: "remote-block-0", source: true},
@@ -1045,7 +1045,7 @@ func TestDownloadOnLocalMissUsesD25Key(t *testing.T) {
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
-		t.Fatalf("源站 Get 键 = %v, want %v(D25 键布局)", got, want)
+		t.Fatalf("源站 Get 键 = %v, want %v(D31 键布局)", got, want)
 	}
 }
 
@@ -1318,7 +1318,7 @@ func TestEnqueueP0PriorityPreemptsP1AndP2(t *testing.T) {
 	})
 }
 
-// TestEnqueueP0DemandJumpsAheadOfPreheat:D71——需求补块插到 P0 队首,显式预热按到达
+// TestEnqueueP0DemandJumpsAheadOfPreheat:D52——需求补块插到 P0 队首,显式预热按到达
 // 顺序追加队尾;去重提升路径同口径,已排队的邻域块被需求补块提升时插到队首,不能排在
 // 已排队的预热块后面。白盒出队断言,不依赖调度时序。
 func TestEnqueueP0DemandJumpsAheadOfPreheat(t *testing.T) {
@@ -1492,7 +1492,7 @@ func TestEnqueueP0BlockCallbacks(t *testing.T) {
 		t.Errorf("回调最大并发 = %d, want 1(调度协程内串行调用)", got)
 	}
 
-	// 下载成功块已落本地;下载路径键为 D25 布局;本地命中块零下载。
+	// 下载成功块已落本地;下载路径键为 D31 布局;本地命中块零下载。
 	br, err := env.cs.Open(env.fps[refs[1]])
 	if err != nil {
 		t.Fatalf("下载后本地 Open(%s): %v", refs[1].Path, err)
@@ -1507,7 +1507,7 @@ func TestEnqueueP0BlockCallbacks(t *testing.T) {
 	}
 }
 
-// TestEnqueueP0UnboundDatasetFails:尚无 ConsumeOrder 绑定 dataset 时(D25 键缺 dataset),
+// TestEnqueueP0UnboundDatasetFails:尚无 ConsumeOrder 绑定 dataset 时(D31 键缺 dataset),
 // 未本地命中的 P0 块以错误回调,不产生任何下载;本地命中块仍就绪(nil)。
 func TestEnqueueP0UnboundDatasetFails(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -1554,7 +1554,7 @@ func TestEnqueueP0UnboundDatasetFails(t *testing.T) {
 }
 
 // TestEnqueueP0FetchesWithoutMapping:P0(显式预热)在索引映射未加载时(ErrNoCurrent;
-// "预热先于订单"的装配——预热不切换映射)仍按 D25 键下载;阶段任务口径相反(未命中的
+// "预热先于订单"的装配——预热不切换映射)仍按 D31 键下载;阶段任务口径相反(未命中的
 // 块不抓取,由既有用例覆盖)。
 func TestEnqueueP0FetchesWithoutMapping(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -1585,7 +1585,7 @@ func TestEnqueueP0FetchesWithoutMapping(t *testing.T) {
 		t.Fatal("等待 P0 回调超时")
 	}
 
-	// 下载成功:块已落本地,源站键为 D25 布局。
+	// 下载成功:块已落本地,源站键为 D31 布局。
 	br, err := env.cs.Open(env.fps[ref])
 	if err != nil {
 		t.Fatalf("下载后本地 Open: %v", err)
@@ -1727,7 +1727,7 @@ func TestOnDoneFiresOncePerBlockWithOnP0Done(t *testing.T) {
 		t.Errorf("回调最大并发 = %d, want 1(调度协程内串行调用)", got)
 	}
 
-	// 下载面:本地命中块零下载;下载成功块恰一次(D25 键);失败块有下载尝试(≥1)。
+	// 下载面:本地命中块零下载;下载成功块恰一次(D31 键);失败块有下载尝试(≥1)。
 	keys := blockGets(env.store)
 	if n := countKey(keys, expectedBlockKey(testDataset, p0Refs[1])); n != 1 {
 		t.Errorf("下载块 d.tar 的 Get 次数 = %d, want 1;keys=%v", n, keys)
@@ -1753,7 +1753,7 @@ func countKey(keys []string, key string) int {
 
 // ---------------- M4:OnCorrupt 本地坏块回源 ----------------
 
-// repairWrapper 构造与接线阶段一致的 OnCorrupt 注入实现:Quarantine + 按 D25 键重下
+// repairWrapper 构造与接线阶段一致的 OnCorrupt 注入实现:Quarantine + 按 D31 键重下
 // (fetch,内部 Put 落块并校验)+ RemoveQuarantined(同指纹;内容同源)。
 func repairWrapper(env *testEnv) func(ctx context.Context, dataset string, ref ChunkRef) error {
 	return func(ctx context.Context, dataset string, ref ChunkRef) error {
@@ -1770,7 +1770,7 @@ func repairWrapper(env *testEnv) func(ctx context.Context, dataset string, ref C
 }
 
 // TestOnCorruptRepairsThenReady(验收 ④):本地命中判定遇 ErrCorrupt → OnCorrupt 回源修复
-// 成功且重开成功 → 视为就绪跳过下载(唯一一次数据块下载 = 修复本身的 D25 键请求),
+// 成功且重开成功 → 视为就绪跳过下载(唯一一次数据块下载 = 修复本身的 D31 键请求),
 // quarantine 归零,游标正常推进;回调收到正确的 (dataset, ref)。
 func TestOnCorruptRepairsThenReady(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -1813,7 +1813,7 @@ func TestOnCorruptRepairsThenReady(t *testing.T) {
 		return p.Status().PrefetchFrontier == ref
 	})
 
-	// 唯一一次数据块下载 = 修复的回源请求(D25 键);预取器自身未重复下载。
+	// 唯一一次数据块下载 = 修复的回源请求(D31 键);预取器自身未重复下载。
 	want := []string{expectedBlockKey(testDataset, ref)}
 	if got := blockGets(env.store); !slices.Equal(got, want) {
 		t.Fatalf("数据块下载请求 = %v, want %v(修复后视为就绪,不再下载)", got, want)
@@ -1873,7 +1873,7 @@ func TestOnCorruptFallbackToDownload(t *testing.T) {
 				return p.Status().PrefetchFrontier == ref
 			})
 
-			// 下载路径覆盖坏块:恰一次数据块下载(D25 键),块内容恢复正常。
+			// 下载路径覆盖坏块:恰一次数据块下载(D31 键),块内容恢复正常。
 			want := []string{expectedBlockKey(testDataset, ref)}
 			if got := blockGets(env.store); !slices.Equal(got, want) {
 				t.Fatalf("数据块下载请求 = %v, want %v(按未命中下载)", got, want)

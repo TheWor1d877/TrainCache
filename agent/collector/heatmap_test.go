@@ -15,7 +15,7 @@ import (
 	"traincache/agent/ordersource"
 )
 
-// heatmap_test.go:热度衰减(设计《热度与命中率》/D24)、heatmap.json 原子 dump 与启动恢复(设计《数据格式》),以及
+// heatmap_test.go:热度衰减(设计《热度与命中率》/D30)、heatmap.json 原子 dump 与启动恢复(设计《数据格式》),以及
 // inotify 兜底监听的真机端到端(设计《热度与命中率》"inotify 旁路监听缓存目录打开事件")。
 
 // TestDecayFactorAndAge:周期衰减 h × factor;超过 HeatDecayAge 未 touch 直接置 0。

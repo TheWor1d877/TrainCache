@@ -1,7 +1,7 @@
 // Package cas 是内容寻址的本地块存储（design.md《本地块存储》）。
 //
 // 本文件负责 128 字节块头的编解码、magic/version 校验与指纹的 hex 编解码。
-// 块头布局（design.md《本地块存储》、decisions.md D3，v1 即最终格式）：
+// 块头布局（design.md《本地块存储》、decisions.md D1，v1 即最终格式）：
 //
 //	offset  size  field
 //	0       4     magic  "TCBK"（0x54 43 42 4B）
@@ -30,7 +30,7 @@ const (
 // Magic 是块头 magic（4 字节，"TCBK"，0x54 43 42 4B）。
 const Magic = "TCBK"
 
-// headerVersion 是块头格式版本；v1 即最终格式（decisions.md D3）。
+// headerVersion 是块头格式版本；v1 即最终格式（decisions.md D1）。
 const headerVersion uint16 = 1
 
 // Header 是 128 字节块头（字段偏移见文件顶部布局说明）。

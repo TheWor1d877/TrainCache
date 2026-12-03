@@ -51,11 +51,11 @@ const (
 const defaultMaxChunks int64 = 10_000_000
 
 // ErrNoAccessibleNodes requests controller-runtime backoff: Node labels may be
-// added later by a human (D30), so the reconcile is retried.
+// added later by a human (D80), so the reconcile is retried.
 var ErrNoAccessibleNodes = errors.New("dataset: no accessible nodes")
 
 // Reconciler reconciles DataSet objects. Reconciles are serialized by
-// MaxConcurrentReconciles=1 (D24).
+// MaxConcurrentReconciles=1).
 type Reconciler struct {
 	client.Client
 	StoreFactory storage.Factory

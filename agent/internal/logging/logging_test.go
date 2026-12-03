@@ -53,7 +53,7 @@ func TestNewEmitsJSONWithComponentVersion(t *testing.T) {
 	}
 }
 
-// TestNewRedactsSentinelCredentials 用哨兵凭据验证 New 的 handler 已接脱敏（8.1 §3.4）。
+// TestNewRedactsSentinelCredentials 用哨兵凭据验证 New 的 handler 已接脱敏（logging.md 的脱敏红线一节）。
 func TestNewRedactsSentinelCredentials(t *testing.T) {
 	const (
 		accessKey = "AGENT-ACCESS-KEY-SENTINEL"

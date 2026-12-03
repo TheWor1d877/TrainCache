@@ -30,7 +30,7 @@ const heatmapVersion = 1
 //	{"version":1,"dumped_at":RFC3339,"entries":{"<fp32hex>":{"heat":1.5,
 //	 "last_access":1763000000,"access_count":3}}}
 //
-// last_access 为 Unix 秒(0 = 从未 touch);access_count 仅记录打开次数(D24 热度增量口径
+// last_access 为 Unix 秒(0 = 从未 touch);access_count 仅记录打开次数(D30 热度增量口径
 // 不使用计数,计数供观测)。
 type heatmapFile struct {
 	Version  int                     `json:"version"`
@@ -45,7 +45,7 @@ type heatmapEntry struct {
 	AccessCount int64   `json:"access_count"`
 }
 
-// decay 执行一轮周期衰减(D24):超过 HeatDecayAge 未 touch 的条目 h 置 0(设计冻结
+// decay 执行一轮周期衰减(D30):超过 HeatDecayAge 未 touch 的条目 h 置 0(设计冻结
 // "直接衰减"口径),其余条目 h × HeatDecayFactor。
 func (c *Collector) decay() {
 	now := c.clock()

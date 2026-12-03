@@ -60,7 +60,8 @@ usage() {
   --kubeconfig   本轮 kubeconfig 副本;不给则要求环境变量 KUBECONFIG
   --dry-run      只打印将执行的命令,不碰集群
   --help         本用法
-状态文件: $CHAOS_DATA_ROOT/minio_replicas.txt(默认 ~/tcd/chaos/minio_replicas.txt),
+状态文件: $CHAOS_DATA_ROOT/minio_replicas.txt(缺省取 bench/config.py 的
+          DATA_ROOT 下的 chaos 子目录),
           每行 "ns deploy replicas timestamp",--restore 取最后一条匹配记录。
 EOF
 }

@@ -28,7 +28,7 @@ const (
 	// 进程级演练与非标准缓存根场景,未设置时回退此默认。
 	defaultCacheRoot = "/var/cache/traincache"
 	// defaultOrdersDir 是 ordersource ring 发现目录默认值(设计《数据格式》路径;
-	// 两侧 Pod 同路径挂载 hostPath /run/traincache,decisions D22)。
+	// 两侧 Pod 同路径挂载 hostPath /run/traincache,decisions D29)。
 	defaultOrdersDir = "/run/traincache/orders"
 	// defaultObjstoreEndpoint 是对象存储端点默认值(开发演练默认连本地 MinIO 边车,
 	// 真实环境通过 TRAINCACHE_OBJSTORE_ENDPOINT 环境变量覆盖为 COS/OSS/S3 endpoint)。
@@ -36,7 +36,7 @@ const (
 	// defaultObjstoreBucket 是对象存储桶默认值(v1 单桶)。
 	defaultObjstoreBucket = "traincache"
 
-	// envReadStallMinWaitMS 是 read_stall 入直方图最小等待的配置项(D47/Q15;毫秒)。
+	// envReadStallMinWaitMS 是 read_stall 入直方图最小等待的配置项(D35/Q15;毫秒)。
 	envReadStallMinWaitMS = "TRAINCACHE_READ_STALL_MIN_WAIT_MS"
 	// defaultReadStallWindowMS 是 read_stall 归因关联窗口默认值(C3;毫秒)。
 	defaultReadStallWindowMS = int64(5000)
@@ -70,7 +70,7 @@ const (
 	// envCacheCapacityBytes 是字节维度缓存上限(M-debug-1/设计《回收与磁盘淘汰》;默认 0=关闭字节淘汰,
 	// 只走磁盘水位)。
 	envCacheCapacityBytes = "TRAINCACHE_CACHE_CAPACITY_BYTES"
-	// defaultEvictInterval 是淘汰循环检查周期默认值(D24;与 evictor 包默认一致)。
+	// defaultEvictInterval 是淘汰循环检查周期默认值(D30;与 evictor 包默认一致)。
 	defaultEvictInterval = 30 * time.Second
 	// envEvictInterval 覆盖淘汰循环检查周期(time.ParseDuration)。bench 短窗口
 	// 测量(跑程 35–48s)用 5s,否则超配额窗口短于周期,淘汰轮是否被观测到看相位。
@@ -110,9 +110,9 @@ const (
 
 // Config 是 Agent 运行配置(设计《部署与配置》)。
 type Config struct {
-	NodeName         nodeid.ID // NODE_NAME(D8:必填、权威节点标识)
-	GRPCAddr         string    // TRAINCACHE_GRPC_ADDR,默认 :9410(D5)
-	MetricsAddr      string    // TRAINCACHE_METRICS_ADDR,默认 :9411(D5;M1 未起服务,M6 落地)
+	NodeName         nodeid.ID // NODE_NAME(D61:必填、权威节点标识)
+	GRPCAddr         string    // TRAINCACHE_GRPC_ADDR,默认 :9410(D61)
+	MetricsAddr      string    // TRAINCACHE_METRICS_ADDR,默认 :9411(D61;M1 未起服务,M6 落地)
 	Verify           string    // TRAINCACHE_VERIFY:xxh3 | xxh3+sha256,默认 xxh3
 	DatasetWhitelist []string  // TRAINCACHE_DATASET_WHITELIST,逗号分隔(§5.8 基数控制)
 	CacheRoot        string    // TRAINCACHE_CACHE_ROOT,默认 /var/cache/traincache(本机演练与非标准根场景用)
@@ -131,7 +131,7 @@ type Config struct {
 	// TRAINCACHE_FETCH_RANGE_PARALLEL 覆盖,非法值拒绝启动)。
 	FetchRangeParallel bool
 	Heat               HeatConfig
-	// ReadStallMinWaitMS 是 read_stall 入直方图的最小等待毫秒(D47/Q15;默认 100,
+	// ReadStallMinWaitMS 是 read_stall 入直方图的最小等待毫秒(D35/Q15;默认 100,
 	// TRAINCACHE_READ_STALL_MIN_WAIT_MS 覆盖,需 >0)。
 	ReadStallMinWaitMS int64
 	// ReadStallWindowMS 是 read_stall 归因关联窗口毫秒(C3;默认 5000,
@@ -146,10 +146,10 @@ type Config struct {
 	// ObjstoreProbeConditionalWrite 开启装配期条件写探测(设计《快照与回收》;默认 false,
 	// TRAINCACHE_OBJSTORE_PROBE_CONDITIONAL_WRITE 覆盖,口径同 envBool)。
 	ObjstoreProbeConditionalWrite bool
-	// GatewayEndpoint 是 Agent 到 S3 合并回源网关的地址(9.1 §5.3;默认空=全部直连,
-	// TRAINCACHE_GATEWAY_ENDPOINT 覆盖)。非空即启用,不做 scheme 校验(9.2)。
+	// GatewayEndpoint 是 Agent 到 S3 合并回源网关的地址(8.1 §5.3;默认空=全部直连,
+	// TRAINCACHE_GATEWAY_ENDPOINT 覆盖)。非空即启用,不做 scheme 校验(8.2)。
 	GatewayEndpoint string
-	// GatewaySecure 控制 Agent 到网关是否 TLS(9.1 §5.3;默认 false,
+	// GatewaySecure 控制 Agent 到网关是否 TLS(8.1 §5.3;默认 false,
 	// TRAINCACHE_GATEWAY_SECURE 覆盖,口径同 envBool;与 ObjstoreSecure 无关)。
 	GatewaySecure bool
 	// DebugAddr 是 /debug/loglevel 的监听地址(默认 127.0.0.1:6060,空字符串关闭)。

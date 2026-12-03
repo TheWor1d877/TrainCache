@@ -1,6 +1,6 @@
 package svc
 
-// commit_selfopen_e2e_test.go:D49 自打开登记的生产入口——index.Writer.Commit 在提交前
+// commit_selfopen_e2e_test.go:D36 自打开登记的生产入口——index.Writer.Commit 在提交前
 // 经 cas.Open 校验新块（writer.go 步骤 ④）。装配把 Store 实例级 Open 观察者接到
 // SelfOpenGuard.Mark 后，Commit 的这次读打开必须被视为 Agent 自打开：
 //   - inotify 兜底对它不推进 Cursor、不计 consumption_advance{source=inotify}

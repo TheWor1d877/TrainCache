@@ -1,5 +1,5 @@
 // Package scorefmt encodes and decodes the Pod score annotation value
-// (docs/7.1-design.md《Pod 分数注解》, docs/7.2 D49).
+// (docs/7.1-design.md《Pod 分数注解》, docs/7.2 D99).
 //
 // The annotation lives on the training Pod itself and is written in the same
 // patch that removes its scheduling gate, so the scheduler reads the snapshot

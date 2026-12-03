@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="840" viewBox="0 0 1480 840" role="img" aria-labelledby="title desc" font-family="'Noto Sans CJK SC','Inter',sans-serif">
+  <title id="title">Controller 与 Scheduler 架构总览</title>
+  <desc id="desc">DataSet 与 WarmupTask 两个自定义资源登记数据契约与预热任务；MutatingWebhook 在训练 Pod 创建时注入调度门；controller-manager 筛选候选节点、按窗口亲和分配、向节点 Agent 下发预热窗口并回收就绪位图，算出就绪度打分后放行并写节点分数注解；Scheduler 插件按训练 Pod 上的分数注解取分，决定 Pod 的落点节点。</desc>
+  <defs>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4F46E5"/></marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0D9488"/></marker>
+    <marker id="arrow-sky" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0284C7"/></marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#BE123C"/></marker>
+    <style>
+      text{font-synthesis:none;}
+      .zone{font-size:15px;font-weight:700;fill:#0F172A;}
+      .zone-sub{font-size:11.5px;font-weight:500;fill:#64748B;}
+      .card-title{font-size:14px;font-weight:700;fill:#0F172A;}
+      .card-body{font-size:11.5px;font-weight:500;fill:#64748B;}
+      .halo{fill:none;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round;}
+      .label{font-size:11.5px;font-weight:600;fill:#334155;}
+      .main{fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;}
+      .struct{fill:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;}
+      .bypass{fill:none;stroke-width:1;stroke-dasharray:5 4;stroke-linecap:round;stroke-linejoin:round;}
+    </style>
+  </defs>
+
+  <rect width="1480" height="840" fill="#FFFFFF"/>
+
+  <g id="zones">
+    <rect x="36" y="36" width="372" height="480" rx="13" fill="#EEF0FF" stroke="#C7D2FE" stroke-width="1.3"/>
+    <rect x="52" y="50" width="4" height="15" rx="2" fill="#4F46E5"/>
+    <text x="66" y="62" class="zone">① 准入与注册</text>
+    <text x="66" y="80" class="zone-sub">两个自定义资源 · 准入注入调度门</text>
+
+    <rect x="466" y="36" width="368" height="480" rx="13" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.3"/>
+    <rect x="482" y="50" width="4" height="15" rx="2" fill="#0D9488"/>
+    <text x="496" y="62" class="zone">② 控制面</text>
+    <text x="496" y="80" class="zone-sub">筛选 · 分配 · 打分 · 放行</text>
+
+    <rect x="966" y="36" width="478" height="480" rx="13" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1.3"/>
+    <rect x="982" y="50" width="4" height="15" rx="2" fill="#0284C7"/>
+    <text x="996" y="62" class="zone">③ 节点侧</text>
+    <text x="996" y="80" class="zone-sub">拉取预热块 · 上报就绪位图</text>
+
+    <rect x="36" y="596" width="1408" height="208" rx="13" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1.3"/>
+    <rect x="52" y="610" width="4" height="15" rx="2" fill="#BE123C"/>
+    <text x="66" y="622" class="zone">④ 放行与落点</text>
+    <text x="66" y="640" class="zone-sub">调度门摘除 · 分数注解 · 调度打分</text>
+  </g>
+
+  <g id="registry">
+    <rect x="58" y="108" width="328" height="110" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="78" y="136" class="card-title">DataSet CRD</text>
+    <text x="78" y="162" class="card-body">静态数据契约：块编号与分片布局</text>
+    <text x="78" y="184" class="card-body">快照指针与对象存储入口</text>
+    <text x="78" y="206" class="card-body">可达节点选择器</text>
+
+    <rect x="58" y="240" width="328" height="110" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="78" y="268" class="card-title">WarmupTask CRD</text>
+    <text x="78" y="294" class="card-body">一次预热：训练 Pod 集与序号</text>
+    <text x="78" y="316" class="card-body">每个 Pod 的启动窗口与消费清单</text>
+    <text x="78" y="338" class="card-body">门控参数与评分参数</text>
+
+    <rect x="58" y="372" width="328" height="110" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.2"/>
+    <text x="78" y="400" class="card-title">MutatingWebhook</text>
+    <text x="78" y="426" class="card-body">Pod 创建时注入 SchedulingGate</text>
+    <text x="78" y="448" class="card-body">写任务引用与 Pod 序号注解</text>
+    <text x="78" y="470" class="card-body">补齐 DataLoader 环境变量</text>
+  </g>
+
+  <g id="controlplane">
+    <rect x="488" y="108" width="324" height="86" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="508" y="136" class="card-title">Candidate Filtering</text>
+    <text x="508" y="160" class="card-body">资源余量 · 数据可达 · 节点健康</text>
+    <text x="508" y="182" class="card-body">Agent 进程就绪</text>
+
+    <rect x="488" y="220" width="324" height="86" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="508" y="248" class="card-title">GWAA Assignment</text>
+    <text x="508" y="272" class="card-body">窗口亲和分配：目标集合与冲突裁决</text>
+    <text x="508" y="294" class="card-body">预热节点数上限与目标下限</text>
+
+    <rect x="488" y="326" width="324" height="86" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="508" y="354" class="card-title">Readiness Scoring</text>
+    <text x="508" y="378" class="card-body">窗口内就绪块数与整数门槛</text>
+    <text x="508" y="400" class="card-body">窗口外按半衰期衰减加权</text>
+
+    <rect x="488" y="432" width="324" height="86" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.2"/>
+    <text x="508" y="460" class="card-title">Gate Release</text>
+    <text x="508" y="484" class="card-body">全达标 · 提前降级 · 超时降级</text>
+    <text x="508" y="506" class="card-body">放行后冻结分数快照</text>
+  </g>
+
+  <g id="node">
+    <rect x="988" y="108" width="434" height="110" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="1008" y="136" class="card-title">Agent DaemonSet</text>
+    <text x="1008" y="162" class="card-body">按窗口拉取数据块并落盘</text>
+    <text x="1008" y="184" class="card-body">上报就绪位图与任务代际</text>
+    <text x="1008" y="206" class="card-body">窗口变更与取消按幂等键处理</text>
+
+    <rect x="988" y="240" width="434" height="110" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="1008" y="268" class="card-title">Node Cache</text>
+    <text x="1008" y="294" class="card-body">本地块副本按内容指纹落盘</text>
+    <text x="1008" y="316" class="card-body">训练进程经 hostPath 直接读取</text>
+    <text x="1008" y="338" class="card-body">未命中走回源</text>
+
+    <rect x="988" y="372" width="434" height="110" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.2"/>
+    <text x="1008" y="400" class="card-title">Training Pod</text>
+    <text x="1008" y="426" class="card-body">带调度门创建，落库后处于 Pending</text>
+    <text x="1008" y="448" class="card-body">放行后才进入调度打分</text>
+    <text x="1008" y="470" class="card-body">消费顺序与预热顺序对齐</text>
+  </g>
+
+  <g id="release">
+    <rect x="60" y="666" width="400" height="110" rx="10" fill="#FFFFFF" stroke="#BE123C" stroke-width="1.2"/>
+    <text x="80" y="694" class="card-title">Scheduling Gate</text>
+    <text x="80" y="720" class="card-body">准入注入，达标后摘除</text>
+    <text x="80" y="742" class="card-body">注入失败时 Pod 照常创建</text>
+
+    <rect x="530" y="666" width="390" height="110" rx="10" fill="#FFFFFF" stroke="#BE123C" stroke-width="1.2"/>
+    <text x="550" y="694" class="card-title">Node Score Annotation</text>
+    <text x="550" y="720" class="card-body">节点名到分数的映射表</text>
+    <text x="550" y="742" class="card-body">与摘调度门同一次写入</text>
+
+    <rect x="990" y="666" width="430" height="110" rx="10" fill="#FFFFFF" stroke="#BE123C" stroke-width="1.2"/>
+    <text x="1010" y="694" class="card-title">TrainCacheScore Plugin</text>
+    <text x="1010" y="720" class="card-body">按训练 Pod 注解取分</text>
+    <text x="1010" y="742" class="card-body">归一化到 0 到 100</text>
+  </g>
+
+  <g id="flows">
+    <path class="main" d="M 386 151 L 488 151" stroke="#4F46E5" marker-end="url(#arrow-indigo)"/>
+    <text x="437" y="141" class="halo" stroke="#FFFFFF" text-anchor="middle">块布局与节点</text>
+    <text x="437" y="141" class="label" text-anchor="middle">块布局与节点</text>
+
+    <path class="main" d="M 386 263 L 488 263" stroke="#4F46E5" marker-end="url(#arrow-indigo)"/>
+    <text x="437" y="253" class="halo" stroke="#FFFFFF" text-anchor="middle">Pod 与窗口</text>
+    <text x="437" y="253" class="label" text-anchor="middle">Pod 与窗口</text>
+
+    <path class="main" d="M 100 482 L 100 666" stroke="#4F46E5" marker-end="url(#arrow-indigo)"/>
+    <text x="112" y="545" class="halo" stroke="#FFFFFF">准入注入</text>
+    <text x="112" y="545" class="label">准入注入</text>
+
+    <path class="struct" d="M 650 194 L 650 220" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="662" y="212" class="halo" stroke="#ECFDF5">候选节点</text>
+    <text x="662" y="212" class="label">候选节点</text>
+
+    <path class="struct" d="M 650 306 L 650 326" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="662" y="321" class="halo" stroke="#ECFDF5">就绪表</text>
+    <text x="662" y="321" class="label">就绪表</text>
+
+    <path class="struct" d="M 650 412 L 650 432" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="662" y="427" class="halo" stroke="#ECFDF5">门控判定</text>
+    <text x="662" y="427" class="label">门控判定</text>
+
+    <path class="main" d="M 812 250 L 846 250 L 846 140 L 988 140" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="917" y="130" class="halo" stroke="#FFFFFF" text-anchor="middle">预热下发</text>
+    <text x="917" y="130" class="label" text-anchor="middle">预热下发</text>
+
+    <path class="main" d="M 988 190 L 950 190 L 950 276 L 812 276" stroke="#0284C7" marker-end="url(#arrow-sky)"/>
+    <text x="873" y="266" class="halo" stroke="#FFFFFF" text-anchor="middle">就绪位图与代际</text>
+    <text x="873" y="266" class="label" text-anchor="middle">就绪位图与代际</text>
+
+    <path class="struct" d="M 1205 218 L 1205 240" stroke="#0284C7" marker-end="url(#arrow-sky)"/>
+    <text x="1217" y="234" class="halo" stroke="#F0F9FF">落盘预热块</text>
+    <text x="1217" y="234" class="label">落盘预热块</text>
+
+    <path class="bypass" d="M 1205 372 L 1205 350" stroke="#0284C7" marker-end="url(#arrow-sky)"/>
+    <text x="1217" y="366" class="halo" stroke="#F0F9FF">直读本地块</text>
+    <text x="1217" y="366" class="label">直读本地块</text>
+
+    <path class="main" d="M 650 518 L 650 560 L 200 560 L 200 666" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="425" y="550" class="halo" stroke="#FFFFFF" text-anchor="middle">达标后摘门</text>
+    <text x="425" y="550" class="label" text-anchor="middle">达标后摘门</text>
+
+    <path class="main" d="M 780 518 L 780 666" stroke="#0D9488" marker-end="url(#arrow-teal)"/>
+    <text x="792" y="592" class="halo" stroke="#FFFFFF">写分数注解</text>
+    <text x="792" y="592" class="label">写分数注解</text>
+
+    <path class="main" d="M 920 721 L 990 721" stroke="#BE123C" marker-end="url(#arrow-rose)"/>
+    <text x="955" y="711" class="halo" stroke="#FFF1F2" text-anchor="middle">读取分数表</text>
+    <text x="955" y="711" class="label" text-anchor="middle">读取分数表</text>
+
+    <path class="main" d="M 1205 666 L 1205 482" stroke="#BE123C" marker-end="url(#arrow-rose)"/>
+    <text x="1217" y="560" class="halo" stroke="#FFFFFF">按分数选节点</text>
+    <text x="1217" y="560" class="label">按分数选节点</text>
+  </g>
+</svg>

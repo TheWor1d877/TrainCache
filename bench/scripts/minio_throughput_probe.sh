@@ -5,10 +5,10 @@
 # 不是训练 Pod 的读能力:后者受训练 Pod 的网卡/协议栈/CPU 影响,属于另一个量,另测。
 # 所以读方放在集群内、用 busybox 直接 wget,量的是"MinIO 往外吐字节"的速率。
 #
-# 为什么放在跑分第一格:带宽是 D31 的实验自变量,取值 {100,300,1000} mbit,
+# 为什么放在跑分第一格:带宽是实验自变量(docs/4.3 的带宽是自变量一节),取值 {100,300,1000} mbit,
 #   而 1000mbit ≈ 125MB/s。如果源站本身只能跑出 100MB/s,那么 @1000mbit 这一格
 #   测到的是源站天花板,不是链路档位 —— 自变量被污染,这一格作废。
-#   判据:上限 < 125MB/s → @1000mbit 档失效,带宽轴缩成 {100, 上限} 两档,并回写 D31。
+#   判据:上限 < 125MB/s → @1000mbit 档失效,带宽轴缩成 {100, 上限} 两档,并回写 docs/4.3 的带宽是自变量一节。
 #
 # 前置条件:MinIO Pod 的 eth0 egress 上不能挂着 tbf(挂着就量不到上限)。
 #   本脚本只检测、提示、退出,不自己删 qdisc —— 删了会和跑分流程打架。
@@ -24,7 +24,7 @@
 #   --dry-run          只打印将执行的 kubectl 命令,不实际执行
 #
 # 退出码:0 = 上限 ≥ 阈值(@1000mbit 档可用)
-#         2 = 上限 < 阈值(@1000mbit 档失效:带宽轴缩成 {100, 上限} 两档,回写 D31)
+#         2 = 上限 < 阈值(@1000mbit 档失效:带宽轴缩成 {100, 上限} 两档,回写 docs/4.3 的带宽是自变量一节)
 #         1 = 其它错误(探针自己跑不起来:找不到 MinIO / tc 状态不明 / 对象读不动)
 #
 # 输出:最后两行固定为 VERDICT=pass|fail 与 THROUGHPUT_MBPS=<数值>(THROUGHPUT 在最后一行)。
@@ -51,7 +51,7 @@ usage() {
 用法: minio_throughput_probe.sh [--objects N] [--threshold-mb 125] [--image IMG]
                                [--timeout SEC] [--skip-tc-check] [--dry-run] [--help]
   量的是源站(MinIO)出站能力上限,不是训练 Pod 的读能力。
-  判据:上限 < 125MB/s → @1000mbit 档失效,带宽轴缩成 {100, 上限} 两档,回写 D31。
+  判据:上限 < 125MB/s → @1000mbit 档失效,带宽轴缩成 {100, 上限} 两档,回写 docs/4.3 的带宽是自变量一节。
   退出码:0=达到阈值  2=达不到阈值(@1000 档失效)  1=其它错误
 示例:
   minio_throughput_probe.sh --dry-run    # 只看将执行哪些 kubectl 命令
@@ -252,7 +252,7 @@ fi
 echo "VERDICT=$VERDICT"
 if [ "$VERDICT" = "fail" ]; then
   echo "结论:源站上限 ${MBPS}MB/s < ${THRESHOLD_MB}MB/s → @1000mbit 档失效" >&2
-  echo "      带宽轴缩成 {100, ${MBPS}} 两档,并把这条结论回写 D31" >&2
+  echo "      带宽轴缩成 {100, ${MBPS}} 两档,并把这条结论回写 docs/4.3 的带宽是自变量一节" >&2
 else
   echo "结论:源站上限 ${MBPS}MB/s ≥ ${THRESHOLD_MB}MB/s → @1000mbit 档可用" >&2
 fi

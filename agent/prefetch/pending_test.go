@@ -1,6 +1,6 @@
 package prefetch
 
-// pending_test.go:D45 跨队列去重(M8)——优先级提升、运行中忽略、终态清理、
+// pending_test.go:D34 跨队列去重(M8)——优先级提升、运行中忽略、终态清理、
 // 同块只下载一次、跨阶段归属迁移、InFlight/当前窗口判据。
 
 import (

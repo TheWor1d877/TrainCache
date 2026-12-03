@@ -1,4 +1,4 @@
-// Package prefetch 实现持久预取器 PersistentPrefetcher(设计《预取主循环》 §5.2、设计《持续预取与阶段切换》;D25)。
+// Package prefetch 实现持久预取器 PersistentPrefetcher(设计《预取主循环》 §5.2、设计《持续预取与阶段切换》;D31)。
 //
 // 结构:四个严格优先级队列(P0>P1>P2>P3)+ 单调度协程串行出队,每块一个抓取 goroutine
 // (并发受 core fetch 字节信号量统一约束);Start 后维持 cursor+lookahead(默认 16)的 P2
@@ -13,7 +13,7 @@
 // 否则按未命中走下载路径——下载会覆盖坏块)。
 //
 // 类型 ChunkRef/ConsumeOrder 是 ordersource(M2 冻结)的类型别名,prefetch 只取类型、
-// 不依赖读端;下载与簿记契约见 6.2 D25(对象键;不 Acquire/不 Pin——引用是写快照
+// 不依赖读端;下载与簿记契约见 6.2 D31(对象键;不 Acquire/不 Pin——引用是写快照
 // 方的簿记,Agent 只拉副本)。
 package prefetch
 
@@ -40,7 +40,7 @@ type ConsumeOrder = ordersource.ConsumeOrder
 
 // 队列优先级:数值小者先出队(设计《预取主循环》严格优先级 P0>P1>P2>P3)。
 const (
-	priP0         = iota // P0:显式预热任务(EnqueueP0;D27——不参与阶段降级与游标簿记)
+	priP0         = iota // P0:显式预热任务(EnqueueP0;D52——不参与阶段降级与游标簿记)
 	priP1                // P1:阶段首批(订单 prefetch_chunks 指定的块)
 	priP2                // P2:邻域持续预取
 	priP3                // P3:旧阶段降级块
@@ -64,8 +64,8 @@ const (
 
 // Config 是预取器配置(设计《预取主循环》冻结;增 OnP0Done, 增 OnDone/OnCorrupt)。
 type Config struct {
-	Lookahead int // 邻域预取提前量,默认 16(≤0 取默认;D16)
-	// SelfOpenGuard 记录 Agent 自身打开本地块的动作(D49 self-open guard):本地命中、
+	Lookahead int // 邻域预取提前量,默认 16(≤0 取默认;D55)
+	// SelfOpenGuard 记录 Agent 自身打开本地块的动作(D36 self-open guard):本地命中、
 	// 下载后读回校验、ETA 探测等打开点在 Open 前 Mark,collector 的 inotify 兜底据此
 	// 跳过对应 OPEN(避免把 Agent 自身读取误判为训练消费)。nil = 不记录。
 	SelfOpenGuard *SelfOpenGuard
@@ -84,7 +84,7 @@ type Config struct {
 	// (跳过下载);nil 回调 / 返回错误 / 重开失败 → 按未命中走下载路径(下载覆盖坏块)。
 	// dataset 取任务归属(Catalog 绑定的数据集);nil 表示不回源修复。
 	OnCorrupt func(ctx context.Context, dataset string, ref ChunkRef) error
-	// LogAgg 是 60s 汇总日志聚合器(8.1 §3.3/§4.2):逐块完成计数只累加、不逐块写 Info,
+	// LogAgg 是 60s 汇总日志聚合器(logging.md 的汇总行一节):逐块完成计数只累加、不逐块写 Info,
 	// 窗口到期由聚合器统一输出一条汇总;nil 表示不记汇总(测试/无日志场景)。
 	LogAgg *logagg.Aggregator
 	// OnStageSwitch 是阶段切换通知回调(M9 接线钩子):OnStageSwitch 安装新阶段后
@@ -197,7 +197,7 @@ type task struct {
 	st  *stageState // 归属阶段(P0 为 nil:不参与阶段降级与游标簿记)
 	idx int         // 阶段内位置(P0 无意义:-1)
 	ref ordersource.ChunkRef
-	// dataset 是抓取键(D25)所用的 dataset:阶段任务 = 所属阶段的 dataset,P0 = 入队
+	// dataset 是抓取键(D31)所用的 dataset:阶段任务 = 所属阶段的 dataset,P0 = 入队
 	// 时刻最近一次 ConsumeOrder 的 dataset 快照(见 EnqueueP0)。
 	dataset string
 	p0      bool // P0 显式预热块:完成经 Config.OnP0Done 回调
@@ -213,7 +213,7 @@ type task struct {
 	pri   int
 	start time.Time
 
-	// ctx 是本块的下载生存期上下文(D62 显式预热撤回):nil = 跟随调度协程 ctx。
+	// ctx 是本块的下载生存期上下文(D47 显式预热撤回):nil = 跟随调度协程 ctx。
 	// 预热任务结自己的作用域,CancelPreheat 取消它就把尚未完成的块从 core fetch 的
 	// 准入排队里叫醒;作用域一律由预取器 baseCtx 派生,故 Agent 关停仍然生效。
 	ctx context.Context
@@ -251,7 +251,7 @@ type PersistentPrefetcher struct {
 	// 入口(svc 在邻域预取窗口字节超过缓存容量一半时置位;mu 保护)。
 	demandOnly bool
 	queues     [numPriorities][]*task // P0..P3 FIFO 分片数组
-	pending    map[pendingKey]*task   // D45 去重表:覆盖 P0–P3 队列与运行中 task(mu 保护)
+	pending    map[pendingKey]*task   // D34 去重表:覆盖 P0–P3 队列与运行中 task(mu 保护)
 	wake       chan struct{}          // 调度协程唤醒信号(缓冲 1,入队时非阻塞投递)
 	results    chan taskResult        // 抓取结果回投调度协程通道(New 内创建,非阻塞投递)
 
@@ -440,7 +440,7 @@ func (p *PersistentPrefetcher) OnStageSwitch(ctx context.Context, next ConsumeOr
 // 返回 nil;ctx 已取消返回 ctx.Err() 且不入队。
 //
 // 实现口径:P0 块不参与阶段簿记(不推进游标/邻域窗口),完成时仍照常更新队列深度 gauge。
-// 抓取键(D25)的 dataset 取入队时刻最近一次 ConsumeOrder 的 dataset(OnStageSwitch 绑定;
+// 抓取键(D31)的 dataset 取入队时刻最近一次 ConsumeOrder 的 dataset(OnStageSwitch 绑定;
 // 尚无订单则为空——此时未本地命中的块无法构造下载键,以错误回调)。
 // Start 前入队的块在 Start 后出队处理(与 OnStageSwitch 同口径)。
 func (p *PersistentPrefetcher) EnqueueP0(ctx context.Context, refs []ChunkRef) error {
@@ -448,7 +448,7 @@ func (p *PersistentPrefetcher) EnqueueP0(ctx context.Context, refs []ChunkRef) e
 }
 
 // EnqueueP0Scoped 与 EnqueueP0 完全同语义,区别是每块额外结上调用方的下载作用域 work
-// (D62 显式预热撤回):work 取消后,该块在下一个 ctx 边界(准入门、源站读、写盘)
+// (D47 显式预热撤回):work 取消后,该块在下一个 ctx 边界(准入门、源站读、写盘)
 // 退出并按失败回调。ctx 仍是本次请求的生存期(取消则拒绝入队,与 EnqueueP0 一致)。
 // work 必须由预取器自身的 ctx 派生,否则 Agent 关停叫不醒它。
 func (p *PersistentPrefetcher) EnqueueP0Scoped(ctx, work context.Context, refs []ChunkRef) error {
@@ -464,7 +464,7 @@ func (p *PersistentPrefetcher) EnqueueP0ScopedTask(ctx, work context.Context, ta
 
 // EnqueueP0Demand 是 demand(按需补块)的 P0 入队入口:语义与 EnqueueP0 完全一致
 // (严格最高优先级、在途不取消、完成仍经 OnP0Done),区别有两点:回源 reason 标为
-// demand(下载走读准入,D70),块插到 P0 队首、排在任何已排队的预热块之前(D71)。
+// demand(下载走读准入,D51),块插到 P0 队首、排在任何已排队的预热块之前(D52)。
 // 复用同一队列与 pending 去重表,不改变冻结的 pending 语义。
 func (p *PersistentPrefetcher) EnqueueP0Demand(ctx context.Context, refs []ChunkRef) error {
 	return p.enqueueP0(ctx, refs, metrics.FetchReasonDemand, nil, "")
@@ -479,7 +479,7 @@ func (p *PersistentPrefetcher) enqueueP0(ctx context.Context, refs []ChunkRef, r
 	}
 	p.mu.Lock()
 	dataset := p.dataset
-	// D71:需求补块插到 P0 队首,排在任何已排队(含同一批)的预热块之前;显式预热照旧
+	// D52:需求补块插到 P0 队首,排在任何已排队(含同一批)的预热块之前;显式预热照旧
 	// 按到达顺序追加到队尾。逆序插入,使同一批补块出队时仍保持入参顺序。
 	order := refs
 	if reason == metrics.FetchReasonDemand {
@@ -503,8 +503,8 @@ func (t *task) fetchReason() string {
 	return t.reason
 }
 
-// isDemand 报告本 task 是否由需求读补块触发(回源 reason = demand):D70 据此选在读
-// 准入档位,D71 据此把块插到 P0 队首。
+// isDemand 报告本 task 是否由需求读补块触发(回源 reason = demand):D51 据此选在读
+// 准入档位,D52 据此把块插到 P0 队首。
 func (t *task) isDemand() bool {
 	return t.reason == metrics.FetchReasonDemand
 }
@@ -585,7 +585,7 @@ func (p *PersistentPrefetcher) reportFetchEnd(dataset string) {
 	p.m.SetFetchInflightBytes(dataset, p.fetchInflight)
 }
 
-// markSelfOpen 在 Agent 自身读取本地块前登记指纹(D49 self-open guard;nil 安全)。
+// markSelfOpen 在 Agent 自身读取本地块前登记指纹(D36 self-open guard;nil 安全)。
 func (p *PersistentPrefetcher) markSelfOpen(fp cas.Fingerprint) {
 	if p.cfg.SelfOpenGuard != nil {
 		p.cfg.SelfOpenGuard.Mark(fp)
@@ -602,7 +602,7 @@ func (p *PersistentPrefetcher) reportFetchSuccess(dataset string, fp cas.Fingerp
 		return
 	}
 	n := fallbackSize
-	p.markSelfOpen(fp) // D49:读回校验打开前登记
+	p.markSelfOpen(fp) // D36:读回校验打开前登记
 	if br, err := p.cs.Open(fp); err == nil {
 		n = br.Size()
 		_ = br.Close()
@@ -634,7 +634,7 @@ func (p *PersistentPrefetcher) estimateETA(ctx context.Context, st *stageState, 
 		if err != nil || !ok {
 			continue
 		}
-		p.markSelfOpen(entry.Fingerprint) // D49:ETA 就绪探测打开
+		p.markSelfOpen(entry.Fingerprint) // D36:ETA 就绪探测打开
 		br, err := p.cs.Open(entry.Fingerprint)
 		if err == nil {
 			_ = br.Close()
@@ -674,9 +674,9 @@ func (p *PersistentPrefetcher) ensureWindowLocked() {
 	}
 }
 
-// enqueueLocked 经 D45 pending 去重表入队并唤醒调度协程(wake 缓冲 1;已有待处理信号
+// enqueueLocked 经 D34 pending 去重表入队并唤醒调度协程(wake 缓冲 1;已有待处理信号
 // 时不再投递)。action 语义:"enqueue" = 新任务已入队;"promote"/"ignore" = 去重表已
-// 处理。新任务默认追加到队尾;需求补块(D71)插到队首,与 enqueueDedupLocked 的提升
+// 处理。新任务默认追加到队尾;需求补块(D52)插到队首,与 enqueueDedupLocked 的提升
 // 路径同一判定,保证需求补块不会排到已排队的预热块之后。
 func (p *PersistentPrefetcher) enqueueLocked(t *task, pri int) {
 	// 去重提升不重置起点;这里只记录首次入队参数。
@@ -698,7 +698,7 @@ func (p *PersistentPrefetcher) enqueueLocked(t *task, pri int) {
 	}
 }
 
-// prependQueueLocked 把 task 插到指定优先级队首(D71 需求补块插队;调用方持 p.mu)。
+// prependQueueLocked 把 task 插到指定优先级队首(D52 需求补块插队;调用方持 p.mu)。
 func (p *PersistentPrefetcher) prependQueueLocked(pri int, t *task) {
 	p.queues[pri] = append([]*task{t}, p.queues[pri]...)
 }
@@ -763,7 +763,7 @@ func (p *PersistentPrefetcher) process(ctx context.Context, t *task) {
 	// 结果会被丢弃,任务无法收敛到终态)。
 	grabCtx := ctx
 	if t.ctx != nil {
-		// D62:该块结着调用方的下载作用域(显式预热用 CancelPreheat 撤回未完成的块)。
+		// D47:该块结着调用方的下载作用域(显式预热用 CancelPreheat 撤回未完成的块)。
 		// 作用域派生自 Start 传入的 ctx,所以 Agent 关停仍然连带取消。
 		grabCtx = t.ctx
 	}
@@ -776,7 +776,7 @@ func (p *PersistentPrefetcher) process(ctx context.Context, t *task) {
 		size, ready, err = p.grabBlock(grabCtx, t)
 	}
 	dur := p.now().Sub(started)
-	// D45:task 进入终态(成功或失败终止)后移除去重表(失败重试由 core fetch 在任务内部
+	// D34:task 进入终态(成功或失败终止)后移除去重表(失败重试由 core fetch 在任务内部
 	// 保留;身份安全清理,不误删跨阶段替换后的新 task 键)。
 	p.mu.Lock()
 	p.clearPendingTaskLocked(t)
@@ -788,7 +788,7 @@ func (p *PersistentPrefetcher) process(ctx context.Context, t *task) {
 	}
 }
 
-// grabBlock 是默认抓取路径(设计《预取主循环》内部约定;D25 对象键):Catalog.Lookup 命中 →
+// grabBlock 是默认抓取路径(设计《预取主循环》内部约定;D31 对象键):Catalog.Lookup 命中 →
 // cas.Open 成功 = 本地命中(不产生下载,直接视为就绪,计入吞吐);Open 返回 ErrNotFound →
 // fetch.Fetch 下载(key = blockKey,expectSize = Entry.Size)。下载后不调 Acquire/Pin
 // (簿记契约:引用是写快照方的职责,Agent 只拉副本)。失败原因作完成回调的 err。
@@ -817,10 +817,10 @@ func (p *PersistentPrefetcher) grabBlock(ctx context.Context, t *task) (size int
 		if !t.p0 {
 			return 0, false, err
 		}
-		// P0:映射未加载不拦下载(D25 键无需索引)。
+		// P0:映射未加载不拦下载(D31 键无需索引)。
 	case ok:
 		entrySize = entry.Size
-		p.markSelfOpen(entry.Fingerprint) // D49:本地命中探测打开
+		p.markSelfOpen(entry.Fingerprint) // D36:本地命中探测打开
 		br, oerr := p.cs.Open(entry.Fingerprint)
 		if oerr == nil {
 			_ = br.Close()
@@ -831,7 +831,7 @@ func (p *PersistentPrefetcher) grabBlock(ctx context.Context, t *task) (size int
 			// 坏块回源:修复成功且重开成功 → 就绪;否则落到下载路径(覆盖坏块)。
 			if p.cfg.OnCorrupt != nil {
 				if cerr := p.cfg.OnCorrupt(ctx, t.dataset, ref); cerr == nil {
-					p.markSelfOpen(entry.Fingerprint) // D49:修复后重开
+					p.markSelfOpen(entry.Fingerprint) // D36:修复后重开
 					if br2, oerr2 := p.cs.Open(entry.Fingerprint); oerr2 == nil {
 						_ = br2.Close()
 						return entry.Size, true, nil
@@ -848,11 +848,11 @@ func (p *PersistentPrefetcher) grabBlock(ctx context.Context, t *task) (size int
 	}
 
 	if t.dataset == "" {
-		// 尚无 ConsumeOrder 绑定 dataset(D25 键需要 dataset):只在本地命中时就绪。
+		// 尚无 ConsumeOrder 绑定 dataset(D31 键需要 dataset):只在本地命中时就绪。
 		return entrySize, false, errors.New("prefetch: dataset 未绑定(尚无 ConsumeOrder),无法构造下载键")
 	}
 	reason := t.fetchReason()
-	// 准入档位与队列档位是两条独立的轴(设计《预取主循环》;D70):只有需求补块走在读
+	// 准入档位与队列档位是两条独立的轴(设计《预取主循环》;D51):只有需求补块走在读
 	// 准入(全场额度、不让路),显式预热与邻域预取一律走预铺准入(半额额度,在读有在途
 	// 时让路)。训练进程有没有开始消费不改变分档,预热任务刚下发时也只拿一半额度。
 	adm := fetch.AdmissionSpeculative
@@ -884,7 +884,7 @@ func (p *PersistentPrefetcher) finishTask(res taskResult) {
 	if p.m != nil && !t.start.IsZero() {
 		p.m.ObservePrefetchTaskDuration(t.dataset, priorityLabel(t.pri), p.now().Sub(t.start).Seconds())
 	}
-	// 60s 汇总(8.1 §4.2):在调度协程内串行累加(完成即记账的现成位置),不逐块写 Info;
+	// 60s 汇总(logging.md 的汇总行一节):在调度协程内串行累加(完成即记账的现成位置),不逐块写 Info;
 	// 逐块明细由聚合器按 Debug 输出,采样交给 core/logging。
 	if p.cfg.LogAgg != nil {
 		p.cfg.LogAgg.ObserveDownload(logagg.Download{
@@ -910,7 +910,7 @@ func (p *PersistentPrefetcher) finishTask(res taskResult) {
 		if !t.p0 {
 			t.st.ready[t.idx] = true
 			if t.idx > t.st.front {
-				t.st.front = t.idx // D48:预取前沿 = 已完成就绪的最远块
+				t.st.front = t.idx // D36:预取前沿 = 已完成就绪的最远块
 			}
 		}
 		// 吞吐口径含本地命中与回源下载:每完成一块按其 Size 计入(设计《预取主循环》 ETA)。

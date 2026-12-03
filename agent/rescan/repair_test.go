@@ -12,7 +12,7 @@ import (
 	"traincache/core/cas"
 )
 
-// TestSelfOpenMarkerOnRescanReads:D49 self-open marker 覆盖扫描校验与修复读回两条
+// TestSelfOpenMarkerOnRescanReads:D36 self-open marker 覆盖扫描校验与修复读回两条
 // Agent 自读打开路径(SetSelfOpenMarker 注入后,verify/reportRepairFetch 均先登记指纹)。
 func TestSelfOpenMarkerOnRescanReads(t *testing.T) {
 	env := newEnv(t, []blockSpec{
@@ -57,7 +57,7 @@ func TestSelfOpenMarkerOnRescanReads(t *testing.T) {
 	}
 }
 
-// TestRepairOneClosesLoop:手动"损坏 → 隔离 → RepairOne"闭环(不依赖 Start):按 D25 键
+// TestRepairOneClosesLoop:手动"损坏 → 隔离 → RepairOne"闭环(不依赖 Start):按 D31 键
 // 恰一次下载、指纹不变、RemoveQuarantined 使 ListQuarantined 归零、隔离 gauge 递减到 0;
 // 未 Start 时 Status 保持初值(SAMPLING/零计数),修复独立工作。
 func TestRepairOneClosesLoop(t *testing.T) {
@@ -134,7 +134,7 @@ func TestRepairOneSourceMissing(t *testing.T) {
 	if len(q) != 1 || q[0] != fp {
 		t.Fatalf("修复失败后 quarantine = %v, want [%s](保持隔离)", q, fp)
 	}
-	// 请求键仍为 D25 布局。
+	// 请求键仍为 D31 布局。
 	want := blockKey(testDataset, ordersource.ChunkRef{Path: "m.tar"})
 	for _, k := range blockGets(env.store) {
 		if k != want {
@@ -162,7 +162,7 @@ func TestRepairOneConcurrentSameRefSingleDownload(t *testing.T) {
 	if err := env.cs.Quarantine(fp); err != nil {
 		t.Fatalf("Quarantine: %v", err)
 	}
-	gate := env.store.gate(key) // Get(该 D25 键)阻塞至 close:强制并发窗口
+	gate := env.store.gate(key) // Get(该 D31 键)阻塞至 close:强制并发窗口
 
 	r := New(env.cs, env.fetch, env.store, env.catalogFor, nil)
 

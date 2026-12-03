@@ -3,7 +3,7 @@
 // The plugin only reads the score annotation written by the controller on the
 // training Pod itself. It never mutates Nodes, Pods, or any other API object.
 // Every failure mode returns a score of 0 with a nil status so a malformed
-// annotation can never make a Pod unschedulable (docs/7.1-design.md《Scheduler 评分插件》, docs/7.2 D18).
+// annotation can never make a Pod unschedulable (docs/7.1-design.md《Scheduler 评分插件》, docs/7.2 D73).
 package scheduler
 
 import (

@@ -14,7 +14,7 @@
     秒重发一次 read_miss)→ 超时即本次读失败(生产上同样是
     训练读报错);
   * 每读一块发 advance hook 帧;orders 经 ordersrc.py 写 ring,每 epoch 一次
-    (stage_id=epoch),心跳线程每 10s 同代际续写(D57)。
+    (stage_id=epoch),心跳线程每 10s 同代际续写(docs/6.2 D42)。
 
 orders/hook 全部 best-effort:sock/目录不存在时静默跳过,不影响读字节。
 
@@ -258,7 +258,7 @@ def _write_order(stage_id, names, heartbeat=False):
         "--orders-dir", ORDERS_DIR,
     ]
     if heartbeat:
-        # 心跳必须同代际:载荷相同本不会推送,代际一变读端就重放订单(D57)。
+        # 心跳必须同代际:载荷相同本不会推送,代际一变读端就重放订单(docs/6.2 D42)。
         cmd.append("--same-generation")
     try:
         # 心跳线程与 epoch 主循环串行写同一 ring:并发会各自算出同一个 seq,

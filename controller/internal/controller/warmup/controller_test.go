@@ -33,7 +33,7 @@ type submitted struct {
 
 // heldTask is what the fake Agent remembers about one accepted task_id: the
 // generation it accepted and the window length behind its ready_bitmap.
-// Cancel keeps the entry and only sets canceled, like the real Agent (D55).
+// Cancel keeps the entry and only sets canceled, like the real Agent (D41).
 type heldTask struct {
 	generation uint64
 	chunks     int
@@ -281,7 +281,7 @@ func chunkFiles(chunks []int32) []string {
 }
 
 // singleShardLayout keeps its historical name but returns one single-chunk
-// shard per global chunk. The name predates initialConsumeFiles (D43); callers
+// shard per global chunk. The name predates initialConsumeFiles (D93); callers
 // use it only to build a layout for a fixed chunk count.
 func singleShardLayout(total int32) []traincachev1alpha1.BlockLayout {
 	out := make([]traincachev1alpha1.BlockLayout, 0, total)
@@ -651,7 +651,7 @@ func TestReconcilePodSetMismatch(t *testing.T) {
 }
 
 // The initial wide preheat runs before the training Pods exist; zero matches is the
-// expected pre-creation state, so the condition must be cleared, not set (D48).
+// expected pre-creation state, so the condition must be cleared, not set (D98).
 func TestReconcilePodSetEmptyClearsMismatch(t *testing.T) {
 	task := fixtureTask(2, 1, [][]int32{{0, 1}, {2, 3}})
 	task.Status.Conditions = []metav1.Condition{{

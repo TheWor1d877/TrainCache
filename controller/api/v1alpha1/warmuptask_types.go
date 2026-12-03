@@ -110,13 +110,13 @@ type PodDetail struct {
 	// order. The chunks of each shard expand to its frozen BlockLayout range.
 	// Empty means "use the default split"; if any Pod's list is unknown,
 	// duplicated or does not together cover every shard exactly once, the
-	// whole group falls back to the default split (D29, D43).
+	// whole group falls back to the default split (D79, D93).
 	// +optional
 	InitialConsumeFiles []string `json:"initialConsumeFiles,omitempty"`
 
 	// K is this Pod's startup window length and scoring plateau length.
 	// Zero or omitted means the controller computes it from
-	// startupWindowBytes, cacheCapacityBytes and this Pod's chunk count (D43).
+	// startupWindowBytes, cacheCapacityBytes and this Pod's chunk count (D93).
 	// +optional
 	// +kubebuilder:validation:Minimum=0
 	K int32 `json:"k,omitempty"`
@@ -145,7 +145,7 @@ type GatePolicy struct {
 }
 
 // ScorePolicy configures the global decay score. There is no window field:
-// each Pod's K is the single window (D25).
+// each Pod's K is the single window (D77).
 type ScorePolicy struct {
 	// HalfLife is H, the decay half-life in chunks.
 	// +kubebuilder:validation:Minimum=0
@@ -170,7 +170,7 @@ type CandidatePolicy struct {
 }
 
 // WarmupTaskSpec is immutable in podCount and dataSetRef; all other fields may
-// be updated. The controller never creates, deletes or scales Pods (D31).
+// be updated. The controller never creates, deletes or scales Pods (D81).
 //
 // +kubebuilder:validation:XValidation:rule="self.preheatFanoutMin <= self.preheatFanout",message="preheatFanoutMin must not exceed preheatFanout"
 type WarmupTaskSpec struct {
@@ -246,7 +246,7 @@ type PodNodeReadiness struct {
 	// the Agent (bit i == submitted chunks[i]); 1 means persisted and verified.
 	ReadyBlockBitmap []byte `json:"readyBlockBitmap,omitempty"`
 	// StartupWindowReady is ReadyInWindow's source value; both are assigned in
-	// the same computation (D41) and this field is kept for compatibility.
+	// the same computation (D91) and this field is kept for compatibility.
 	StartupWindowReady int32 `json:"startupWindowReady,omitempty"`
 	// ReadyInWindow mirrors StartupWindowReady for the 8.1 gate contract.
 	ReadyInWindow int32 `json:"readyInWindow,omitempty"`
@@ -260,7 +260,7 @@ type PodNodeReadiness struct {
 	State          PreheatState `json:"state,omitempty"`
 	LastReportTime *metav1.Time `json:"lastReportTime,omitempty"`
 	// MinUnmet reports whether this Pod's final GWAA assignment claims fewer
-	// than spec.preheatFanoutMin nodes (D40). All entries of the same Pod
+	// than spec.preheatFanoutMin nodes (D90). All entries of the same Pod
 	// carry the same value; the Poll loop never recomputes it.
 	MinUnmet bool `json:"minUnmet,omitempty"`
 }

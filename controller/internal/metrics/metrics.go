@@ -198,7 +198,7 @@ func newMetrics(schedulerOnly bool) *Metrics {
 		gateStates: map[string]gateEntry{},
 	}
 
-	// 日志采样/限流丢弃计数(8.1 §3.3):logging.New 已构造进程采样器时才挂
+	// 日志采样/限流丢弃计数(logging.md 的汇总行一节):logging.New 已构造进程采样器时才挂
 	// Collector,未初始化(如指标包单测)时注册表不多出空 family。
 	if sampler := ctrllog.Sampler(); sampler != nil {
 		registry.MustRegister(NewLogDroppedCollector(sampler))

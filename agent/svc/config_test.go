@@ -98,10 +98,10 @@ func TestLoadDefaults(t *testing.T) {
 		t.Errorf("NodeName = %q, want worker-01", cfg.NodeName)
 	}
 	if cfg.GRPCAddr != ":9410" {
-		t.Errorf("GRPCAddr = %q, want :9410(D5)", cfg.GRPCAddr)
+		t.Errorf("GRPCAddr = %q, want :9410(D61)", cfg.GRPCAddr)
 	}
 	if cfg.MetricsAddr != ":9411" {
-		t.Errorf("MetricsAddr = %q, want :9411(D5)", cfg.MetricsAddr)
+		t.Errorf("MetricsAddr = %q, want :9411(D61)", cfg.MetricsAddr)
 	}
 	if cfg.Verify != "xxh3" {
 		t.Errorf("Verify = %q, want xxh3(design §8 默认)", cfg.Verify)
@@ -110,28 +110,28 @@ func TestLoadDefaults(t *testing.T) {
 		t.Errorf("DatasetWhitelist = %q, want 空", cfg.DatasetWhitelist)
 	}
 	if cfg.CacheRoot != "/var/cache/traincache" {
-		t.Errorf("CacheRoot = %q, want /var/cache/traincache(§8;TRAINCACHE_CACHE_ROOT 未设,D38)", cfg.CacheRoot)
+		t.Errorf("CacheRoot = %q, want /var/cache/traincache(§8;TRAINCACHE_CACHE_ROOT 未设,D61)", cfg.CacheRoot)
 	}
 	if cfg.OrdersDir != "/run/traincache/orders" {
 		t.Errorf("OrdersDir = %q, want /run/traincache/orders(§6.2)", cfg.OrdersDir)
 	}
 	if cfg.ObjstoreEndpoint != "127.0.0.1:9000" {
-		t.Errorf("ObjstoreEndpoint = %q, want 127.0.0.1:9000(D26)", cfg.ObjstoreEndpoint)
+		t.Errorf("ObjstoreEndpoint = %q, want 127.0.0.1:9000(D61)", cfg.ObjstoreEndpoint)
 	}
 	if cfg.ObjstoreAccessKey != "" || cfg.ObjstoreSecretKey != "" {
-		t.Errorf("Objstore 凭据默认值 = (%q, %q), want 均为空(D26)", cfg.ObjstoreAccessKey, cfg.ObjstoreSecretKey)
+		t.Errorf("Objstore 凭据默认值 = (%q, %q), want 均为空(D61)", cfg.ObjstoreAccessKey, cfg.ObjstoreSecretKey)
 	}
 	if cfg.ObjstoreBucket != "traincache" {
-		t.Errorf("ObjstoreBucket = %q, want traincache(D26)", cfg.ObjstoreBucket)
+		t.Errorf("ObjstoreBucket = %q, want traincache(D61)", cfg.ObjstoreBucket)
 	}
 	if cfg.ObjstoreSecure {
-		t.Error("ObjstoreSecure 默认值 = true, want false(D26)")
+		t.Error("ObjstoreSecure 默认值 = true, want false(D61)")
 	}
 	if want := wantDefaultHeat(); cfg.Heat != want {
-		t.Errorf("Heat 默认值 = %+v, want %+v(D14)", cfg.Heat, want)
+		t.Errorf("Heat 默认值 = %+v, want %+v(D30)", cfg.Heat, want)
 	}
 	if cfg.ReadStallMinWaitMS != stallMinWaitMS {
-		t.Errorf("ReadStallMinWaitMS = %d, want %d(D47 默认)", cfg.ReadStallMinWaitMS, stallMinWaitMS)
+		t.Errorf("ReadStallMinWaitMS = %d, want %d(D35 默认)", cfg.ReadStallMinWaitMS, stallMinWaitMS)
 	}
 	if cfg.ReadStallWindowMS != defaultReadStallWindowMS {
 		t.Errorf("ReadStallWindowMS = %d, want %d(C3 默认)", cfg.ReadStallWindowMS, defaultReadStallWindowMS)
@@ -140,7 +140,7 @@ func TestLoadDefaults(t *testing.T) {
 		t.Errorf("IndexRefreshInterval = %v, want %v(6.1《快照与回收》默认)", cfg.IndexRefreshInterval, defaultIndexRefreshInterval)
 	}
 	if cfg.LocalGCInterval != defaultLocalGCInterval {
-		t.Errorf("LocalGCInterval = %v, want %v(§11.5 默认)", cfg.LocalGCInterval, defaultLocalGCInterval)
+		t.Errorf("LocalGCInterval = %v, want %v(docs/5.1-design.md 的回收一节默认)", cfg.LocalGCInterval, defaultLocalGCInterval)
 	}
 	if cfg.EvictInterval != defaultEvictInterval {
 		t.Errorf("EvictInterval = %v, want %v(《回收与磁盘淘汰》默认)", cfg.EvictInterval, defaultEvictInterval)
@@ -155,10 +155,10 @@ func TestLoadDefaults(t *testing.T) {
 		t.Error("FetchRangeParallel 默认值 = false, want true(并行下载默认打开)")
 	}
 	if cfg.GatewayEndpoint != "" {
-		t.Errorf("GatewayEndpoint 默认值 = %q, want 空(9.1 §5.3:全部直连)", cfg.GatewayEndpoint)
+		t.Errorf("GatewayEndpoint 默认值 = %q, want 空(8.1 §5.3:全部直连)", cfg.GatewayEndpoint)
 	}
 	if cfg.GatewaySecure {
-		t.Error("GatewaySecure 默认值 = true, want false(9.1 §5.3)")
+		t.Error("GatewaySecure 默认值 = true, want false(8.1 §5.3)")
 	}
 	if cfg.DebugAddr != defaultDebugAddr {
 		t.Errorf("DebugAddr = %q, want %q", cfg.DebugAddr, defaultDebugAddr)
@@ -356,13 +356,13 @@ func TestLoadEnvOverride(t *testing.T) {
 		t.Errorf("DatasetWhitelist = %q, want [b-track a-track]", cfg.DatasetWhitelist)
 	}
 	if cfg.CacheRoot != "/tmp/tc-cache-root" {
-		t.Errorf("CacheRoot = %q, want /tmp/tc-cache-root(TRAINCACHE_CACHE_ROOT 覆盖,D38)", cfg.CacheRoot)
+		t.Errorf("CacheRoot = %q, want /tmp/tc-cache-root(TRAINCACHE_CACHE_ROOT 覆盖,D61)", cfg.CacheRoot)
 	}
 	if cfg.OrdersDir != "/tmp/tc-orders" {
 		t.Errorf("OrdersDir = %q, want /tmp/tc-orders(TRAINCACHE_ORDERS_DIR 覆盖)", cfg.OrdersDir)
 	}
 	if cfg.ObjstoreEndpoint != "minio.internal:9001" {
-		t.Errorf("ObjstoreEndpoint = %q, want minio.internal:9001(D26)", cfg.ObjstoreEndpoint)
+		t.Errorf("ObjstoreEndpoint = %q, want minio.internal:9001(D61)", cfg.ObjstoreEndpoint)
 	}
 	if cfg.ObjstoreAccessKey != "ak-test" || cfg.ObjstoreSecretKey != "sk-test" {
 		t.Errorf("Objstore 凭据 = (%q, %q), want (ak-test, sk-test)", cfg.ObjstoreAccessKey, cfg.ObjstoreSecretKey)
@@ -380,7 +380,7 @@ func TestLoadEnvOverride(t *testing.T) {
 		t.Error("FetchRangeParallel = true, want false(TRAINCACHE_FETCH_RANGE_PARALLEL=false)")
 	}
 	if cfg.GatewayEndpoint != "gateway.traincache.svc:9413" {
-		t.Errorf("GatewayEndpoint = %q, want gateway.traincache.svc:9413(9.1 §5.3)", cfg.GatewayEndpoint)
+		t.Errorf("GatewayEndpoint = %q, want gateway.traincache.svc:9413(8.1 §5.3)", cfg.GatewayEndpoint)
 	}
 	if !cfg.GatewaySecure {
 		t.Error("GatewaySecure = false, want true(TRAINCACHE_GATEWAY_SECURE=yes)")
@@ -399,7 +399,7 @@ func TestLoadEnvOverride(t *testing.T) {
 		DiskCriticalPercent: 95,
 	}
 	if cfg.Heat != wantHeat {
-		t.Errorf("Heat = %+v, want %+v(TRAINCACHE_HEAT_* 覆盖,D30)", cfg.Heat, wantHeat)
+		t.Errorf("Heat = %+v, want %+v(TRAINCACHE_HEAT_* 覆盖,D61)", cfg.Heat, wantHeat)
 	}
 	if cfg.ReadStallMinWaitMS != 50 {
 		t.Errorf("ReadStallMinWaitMS = %d, want 50(TRAINCACHE_READ_STALL_MIN_WAIT_MS 覆盖)", cfg.ReadStallMinWaitMS)
@@ -517,7 +517,7 @@ func TestLoadFetchRangeParallel(t *testing.T) {
 	}
 }
 
-// TestLoadGatewayEnv:网关入口与独立 TLS 开关(9.1 §5.3 / 9.2)。
+// TestLoadGatewayEnv:网关入口与独立 TLS 开关(8.1 §5.3 / 8.2)。
 // 缺省为空/false;TRAINCACHE_GATEWAY_SECURE 按 envBool 口径(1/true/yes);
 // 两个 secure 互相独立;地址不做 scheme 校验(非法值不阻断启动)。
 func TestLoadGatewayEnv(t *testing.T) {
@@ -561,7 +561,7 @@ func TestLoadGatewayEnv(t *testing.T) {
 			t.Fatalf("Load: %v", err)
 		}
 		if !cfg.ObjstoreSecure || cfg.GatewaySecure {
-			t.Fatalf("ObjstoreSecure=%v GatewaySecure=%v, want true/false(D16)", cfg.ObjstoreSecure, cfg.GatewaySecure)
+			t.Fatalf("ObjstoreSecure=%v GatewaySecure=%v, want true/false(D114)", cfg.ObjstoreSecure, cfg.GatewaySecure)
 		}
 	})
 	t.Run("gateway secure 不影响 objstore", func(t *testing.T) {
@@ -574,7 +574,7 @@ func TestLoadGatewayEnv(t *testing.T) {
 			t.Fatalf("Load: %v", err)
 		}
 		if cfg.ObjstoreSecure || !cfg.GatewaySecure {
-			t.Fatalf("ObjstoreSecure=%v GatewaySecure=%v, want false/true(D16)", cfg.ObjstoreSecure, cfg.GatewaySecure)
+			t.Fatalf("ObjstoreSecure=%v GatewaySecure=%v, want false/true(D114)", cfg.ObjstoreSecure, cfg.GatewaySecure)
 		}
 	})
 
@@ -621,7 +621,7 @@ func TestLoadCacheRootBlankFallsBack(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	if cfg.CacheRoot != "/var/cache/traincache" {
-		t.Errorf("CacheRoot = %q, want /var/cache/traincache(全空白回退默认,D38)", cfg.CacheRoot)
+		t.Errorf("CacheRoot = %q, want /var/cache/traincache(全空白回退默认,D61)", cfg.CacheRoot)
 	}
 }
 

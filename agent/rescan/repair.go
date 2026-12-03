@@ -18,7 +18,7 @@ type fetchReporter interface {
 	IncFetchRequests(dataset, result string, reasons ...string)
 }
 
-// repairJob 是修复队列的一项:修复所需的 (dataset, 块引用) 对(D25 键直接可构造)。
+// repairJob 是修复队列的一项:修复所需的 (dataset, 块引用) 对(D31 键直接可构造)。
 type repairJob struct {
 	dataset string
 	ref     ordersource.ChunkRef
@@ -39,7 +39,7 @@ type repairFlight struct {
 	waiters int // 等待者数(flights 与 waiters 均受 r.mu 保护;白盒测试观测合并行为用)
 }
 
-// RepairOne 修复单块(D25):按D25 键 <dataset>/blocks/<path>#<chunk> 经
+// RepairOne 修复单块(D31):按D31 键 <dataset>/blocks/<path>#<chunk> 经
 // fetch.Fetch(ctx, key, expectSize=0) 重下(Fetch 内部 Put 落块并读回校验),成功后
 // RemoveQuarantined(重下指纹;约定内容同源、指纹与原隔离块一致)。返回重下块的指纹。
 //
@@ -99,7 +99,7 @@ func (r *Rescanner) RepairOne(ctx context.Context, dataset string, ref ordersour
 // reason=repair},失败记 requests{error,reason=repair};注入 Metrics 未实现 fetchReporter
 // 时跳过(无指标场景)。
 func (r *Rescanner) reportRepairFetch(dataset string, fp cas.Fingerprint, err error) {
-	r.markSelfOpen(fp) // D49:修复后读回打开前登记(与是否打点无关)
+	r.markSelfOpen(fp) // D36:修复后读回打开前登记(与是否打点无关)
 	fr, ok := r.m.(fetchReporter)
 	if !ok {
 		return
@@ -117,7 +117,7 @@ func (r *Rescanner) reportRepairFetch(dataset string, fp cas.Fingerprint, err er
 	fr.IncFetchRequests(dataset, metrics.ResultSuccess, metrics.FetchReasonRepair)
 }
 
-// blockKey 是数据块源站对象键(D25):<dataset>/blocks/<path>#<chunk>(path 约定不含 '#',
+// blockKey 是数据块源站对象键(D31):<dataset>/blocks/<path>#<chunk>(path 约定不含 '#',
 // chunk 为 int64 十进制)。键构造统一由 objectstore.BlockKey 提供。
 func blockKey(dataset string, ref ordersource.ChunkRef) string {
 	return objectstore.BlockKey(dataset, ref.Path, ref.Chunk)

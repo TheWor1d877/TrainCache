@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// Mock 是 Store 的内存实现，用于单元测试（decisions.md D12）。
+// Mock 是 Store 的内存实现，用于单元测试（decisions.md D10）。
 //
 // ETag 语义与 S3 简单上传一致：ETag = md5hex(内容)，相同内容 ETag 稳定。
 // 方法可并发调用；PutIfMatch 的“比较 + 写入”在同一把锁内完成，可模拟真实竞争。

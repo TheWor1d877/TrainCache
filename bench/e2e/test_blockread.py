@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """blockread 本地自测(不依赖集群/MinIO):造假缓存 + 假 MinIO,验块→tar 拼回。
 
-A(缺省模式):取真实 train tar(~/tcd/bench/data/train/shard-000000.tar,不在
+A(缺省模式):取真实 train tar(bench/config.py 的 TRAIN_DIR 下的分片,不在
 则用 synth_train 合成一小份),按 chunk 切块、按 CAS 头格式写 .blk 到临时
 CACHE_ROOT、构造 CURRENT/manifest/idx 并经本地 http.server 供快照拉取,然后:
   A1 全本地命中拼回,sha256 与原 tar 逐字节一致;
@@ -30,6 +30,8 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "bench"))
+import config as bench_config  # noqa: E402
 DATASET = "selftest-ds"
 BUCKET = "bkt"
 SHARD = "shard-000000.tar"
@@ -37,8 +39,7 @@ SHARD = "shard-000000.tar"
 
 def _source_tar(tmp: Path) -> tuple[Path, bool]:
     """返回 (tar 路径, 是否合成兜底)。真实 train tar 优先,缺则合成一小份。"""
-    for d in (Path.home() / "tcd/bench/data/train",
-              Path.home() / "tcd/bench/data/train/tars"):
+    for d in (bench_config.TRAIN_DIR.parent, bench_config.TRAIN_DIR):
         real = d / SHARD
         if real.is_file():
             return real, False

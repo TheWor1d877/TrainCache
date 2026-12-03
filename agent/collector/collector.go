@@ -22,7 +22,7 @@
 //   - NewCollector 只接收 blockDir / metrics / 参数；订单上下文经
 //     SetOrderContextProvider 注入，多 Pod（多 ring）的聚合在装配层完成。
 //
-// 设计见设计《热度与命中率》《数据格式》《订单通道降级》，决策见D24/D63。
+// 设计见设计《热度与命中率》《数据格式》《订单通道降级》，决策见D30/D48。
 
 package collector
 
@@ -42,7 +42,7 @@ import (
 	"traincache/core/cas"
 )
 
-// 热度模型默认值(设计《热度与命中率》表;D24)。CollectorConfig 中 ≤0 的字段一律取默认。
+// 热度模型默认值(设计《热度与命中率》表;D30)。CollectorConfig 中 ≤0 的字段一律取默认。
 const (
 	defaultHeatDecayAge       = 24 * time.Hour   // N:超龄未 touch 直接衰减
 	defaultHeatDumpInterval   = 30 * time.Minute // DumpInterval:heatmap.json 周期
@@ -69,8 +69,8 @@ type CollectorConfig struct {
 	HeatDumpInterval   time.Duration // 每 DumpInterval dump 一次,默认 30min
 	HeatDecayInterval  time.Duration // 每隔 T 全体乘衰减因子,默认 24h
 	HeatDecayFactor    float64       // 默认 0.5
-	HeatOpenBeta       float64       // 单次打开的热度增量系数 β,默认 0.15(D24)
-	HeatTouchHalfLife  time.Duration // 新鲜度 R 半衰期 T_R,默认 6h(D24)
+	HeatOpenBeta       float64       // 单次打开的热度增量系数 β,默认 0.15(D30)
+	HeatTouchHalfLife  time.Duration // 新鲜度 R 半衰期 T_R,默认 6h(D30)
 	CalibrateWindow    int           // 交叉校准滑动窗口,默认 100 次打开
 	CalibrateThreshold float64       // 匹配率低于该值重对齐,默认 0.8
 }
@@ -122,12 +122,12 @@ type Collector struct {
 
 	openMu     sync.Mutex
 	openCb     func(fp cas.Fingerprint)      // inotify 兜底打开回调(仅在门控通过后触发)
-	openFilter func(fp cas.Fingerprint) bool // 回调前过滤(D49:Agent 自打开不触发回调)
+	openFilter func(fp cas.Fingerprint) bool // 回调前过滤(D36:Agent 自打开不触发回调)
 
 	hr  *hitRate
 	cal *calibrator
 
-	// logAgg 是 60s 汇总聚合器(8.1 §4.2;装配期注入一次,读路径原子读)。nil 安全。
+	// logAgg 是 60s 汇总聚合器(logging.md 的汇总行一节;装配期注入一次,读路径原子读)。nil 安全。
 	logAgg atomic.Pointer[logagg.Aggregator]
 
 	started atomic.Bool // Start 幂等守卫
@@ -315,7 +315,7 @@ func (c *Collector) Open(fp cas.Fingerprint, ref ordersource.ChunkRef) {
 	c.noteOpen(fp, ref, now)
 }
 
-// Touch 刷新指纹的 t_touch(幂等;不存在则建 h=0 条目)。D24:t_touch 取"最后打开 /
+// Touch 刷新指纹的 t_touch(幂等;不存在则建 h=0 条目)。D30:t_touch 取"最后打开 /
 // 预取写入 / 新订单刷新"三者最大值,后两源由接线阶段调用本方法注入;传入的 t 早于
 // 现值时不回退(重复注入同一 t 不产生变化)。
 func (c *Collector) Touch(fp cas.Fingerprint, t time.Time) {
@@ -349,7 +349,7 @@ func (c *Collector) HitRate() float64 { return c.hr.rate() }
 // HitRateForStage 返回某训练阶段(StageID)的进程内命中率(设计《热度与命中率》按阶段聚合;无样本 → 0)。
 func (c *Collector) HitRateForStage(stage string) float64 { return c.hr.stageRate(stage) }
 
-// Score 返回指纹的淘汰得分 S = max(h, R)(设计《热度与命中率》/D24):R = 0.5^(Δt/T_R),
+// Score 返回指纹的淘汰得分 S = max(h, R)(设计《热度与命中率》/D30):R = 0.5^(Δt/T_R),
 // Δt = now − t_touch,T_R = HeatTouchHalfLife;未知指纹 → 0。
 func (c *Collector) Score(fp cas.Fingerprint) float64 {
 	c.mu.Lock()
@@ -424,7 +424,7 @@ func (c *Collector) SetOpenCallback(fn func(fp cas.Fingerprint)) {
 	c.openMu.Unlock()
 }
 
-// SetOpenFilter 注册兜底打开回调的前置过滤器(D49 self-open guard):返回 true 的打开
+// SetOpenFilter 注册兜底打开回调的前置过滤器(D36 self-open guard):返回 true 的打开
 // 事件不触发 open 回调(热度/命中率的 noteOpen 不受影响);传 nil 视为不过滤。
 // 装配期调用一次;过滤函数须并发安全且不得阻塞。
 func (c *Collector) SetOpenFilter(fn func(fp cas.Fingerprint) bool) {
@@ -434,7 +434,7 @@ func (c *Collector) SetOpenFilter(fn func(fp cas.Fingerprint) bool) {
 }
 
 // fireOpen 锁外分发兜底打开回调(回调可安全回溯本对象的读接口)。filter 在校外调用,
-// 返回 true 时跳过回调(D49:Agent 自身读打开不推进消费)。
+// 返回 true 时跳过回调(D36:Agent 自身读打开不推进消费)。
 func (c *Collector) fireOpen(fp cas.Fingerprint) {
 	c.openMu.Lock()
 	cb, filter := c.openCb, c.openFilter
@@ -453,7 +453,7 @@ func (c *Collector) fireOpen(fp cas.Fingerprint) {
 func (c *Collector) noteOpen(fp cas.Fingerprint, ref ordersource.ChunkRef, now time.Time) {
 	dataset, stage, order, hasOrder := c.orderInfo(ref, fp)
 
-	// ① 热度(D24:OPEN 合并后 h ← h + (1−h)·β;t_touch = now)。
+	// ① 热度(D30:OPEN 合并后 h ← h + (1−h)·β;t_touch = now)。
 	c.mu.Lock()
 	e, ok := c.entries[fp]
 	if !ok {

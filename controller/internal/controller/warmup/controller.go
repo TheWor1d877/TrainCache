@@ -61,11 +61,11 @@ const (
 )
 
 // EventConsumeOrderDefaulted is emitted when any explicit consume order is
-// invalid and the whole group falls back to the default split (D29).
+// invalid and the whole group falls back to the default split (D79).
 const EventConsumeOrderDefaulted = "ConsumeOrderDefaulted"
 
 // EventKDefaulted is emitted when PodDetail.K is omitted for one or more Pods
-// and the controller writes the computed K back to the spec (D43).
+// and the controller writes the computed K back to the spec (D93).
 const EventKDefaulted = "KDefaulted"
 
 // EventKExceedsFillLimit is emitted when explicit K values make the total
@@ -81,7 +81,7 @@ var (
 )
 
 // Reconciler reconciles WarmupTask objects. MaxConcurrentReconciles=1 keeps
-// reconciles for one task serial (D24).
+// reconciles for one task serial).
 type Reconciler struct {
 	client.Client
 	Agents       agentclient.Pool
@@ -92,12 +92,12 @@ type Reconciler struct {
 	PollInterval time.Duration
 
 	// ScoreAnnotation is the Pod score annotation key; it must match the
-	// Scheduler's CONTROLLER_SCORE_ANNOTATION (D49).
+	// Scheduler's CONTROLLER_SCORE_ANNOTATION (D99).
 	ScoreAnnotation string
 	// GateName is the scheduling gate removed on release.
 	GateName string
 	// CacheCapacityBytes, StartupWindowBytes and MaxFillFraction feed the
-	// automatic PodDetail.K computation (D43). Zero values fall back to the
+	// automatic PodDetail.K computation (D93). Zero values fall back to the
 	// package defaults so a bare Reconciler in tests stays well-defined.
 	CacheCapacityBytes int64
 	StartupWindowBytes int64
@@ -107,7 +107,7 @@ type Reconciler struct {
 	NetworkBandwidthBytes int64
 	// Rand overrides the GWAA tie-breaking source. Tests set it to a fixed seed;
 	// the manager leaves it nil so gwaaRand seeds each task from its own UID and
-	// generation (D32).
+	// generation (D82).
 	Rand *rand.Rand
 
 	// MetricsFetcher 可选地从 agent 9411 /metrics 抓取 observed throughput，
@@ -119,7 +119,7 @@ type Reconciler struct {
 	lastMetricSample map[string]nodeMetricSample
 
 	// progress holds seq high-water marks, consecutive failure counters and
-	// rateHistory. It is intentionally in-memory only (D24); a restart starts
+	// rateHistory. It is intentionally in-memory only); a restart starts
 	// with empty history.
 	progress pollTracker
 }
@@ -161,7 +161,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	taskKey := TaskKey(task)
 	requestID := fmt.Sprintf("%s/%d/%d", task.UID, task.Generation, start.UnixNano())
 	// 本次 reconcile 的 request_id 随 ctx 下传，Agent 客户端再补 task 与
-	// generation 后注入 gRPC metadata（docs/8.1 §5）。
+	// generation 后注入 gRPC metadata（docs/logging.md 的请求标识与跨进程主键一节）。
 	ctx = corelog.WithRequestMeta(ctx, requestID, "", 0)
 	fanout, fanoutMin, clamped := normalizeFanoutRange(task.Spec.PreheatFanout, task.Spec.PreheatFanoutMin)
 	log := r.logger(ctx).With(
@@ -210,7 +210,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// can start from a cached copy that still shows a pre-release phase, so
 	// isTerminal alone does not freeze the release snapshot. The in-process
 	// memo blocks that pass from re-drawing the assignment and cancelling the
-	// submits it just made (D44).
+	// submits it just made (D94).
 	if isTerminal(task) || r.progress.committedRelease(string(task.UID), task.Generation) {
 		r.Metrics.ForgetGateTask(TaskKey(task))
 		log.Debug("warmup task already terminal; skipped",
@@ -315,7 +315,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{}, err
 	}
 	// The initial wide preheat runs before the training Pods exist, so an empty match is
-	// the expected pre-creation state (D48). PodSetMismatch describes a partial
+	// the expected pre-creation state (D98). PodSetMismatch describes a partial
 	// set only; keeping it true through preheat floods logs and alerts.
 	if matchedPods == 0 {
 		log.Debug("target Pod set empty", "pods", matchedPods)
@@ -564,7 +564,7 @@ func (r *Reconciler) targetPodNames(ctx context.Context, task *traincachev1alpha
 
 // defaultK writes the computed K for every Pod whose K is zero and reports
 // whether the spec changed. The caller requeues so the next reconcile reads the
-// persisted values, keeping gate and poll on a single source of truth (D43).
+// persisted values, keeping gate and poll on a single source of truth (D93).
 func (r *Reconciler) defaultK(ctx context.Context, log *slog.Logger, task *traincachev1alpha1.WarmupTask, ds *traincachev1alpha1.DataSet, orders [][]int32) (bool, error) {
 	needed := false
 	for i := range task.Spec.PodDetails {

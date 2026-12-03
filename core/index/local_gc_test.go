@@ -96,7 +96,7 @@ func TestLocalGCPerNodeSweepDoesNotEvictOtherDatasetBlocks(t *testing.T) {
 }
 
 // TestLocalGCOtherNodeClaimKeepsOldSnapshotBlocks：其他节点的读者 claim 还在保护
-// 旧快照（D33）时，即使该快照已出保留窗口、对象侧照常回收，它引用的块仍是活块，
+// 旧快照（D24）时，即使该快照已出保留窗口、对象侧照常回收，它引用的块仍是活块，
 // 本地副本不删；仅出窗且无 claim 的快照的块被回收。
 func TestLocalGCOtherNodeClaimKeepsOldSnapshotBlocks(t *testing.T) {
 	ctx := context.Background()
@@ -142,7 +142,7 @@ func TestLocalGCOtherNodeClaimKeepsOldSnapshotBlocks(t *testing.T) {
 		t.Fatalf("回收块 %d 个，期望 1（b2）", removed)
 	}
 	if !blockExists(t, env.cs, b1) {
-		t.Fatal("被其他节点 claim 保护的旧快照块被误删（违反 D33）")
+		t.Fatal("被其他节点 claim 保护的旧快照块被误删（违反 D24）")
 	}
 	if blockExists(t, env.cs, b2) {
 		t.Fatal("出窗且无 claim 的块未被回收")

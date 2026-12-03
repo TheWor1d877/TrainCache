@@ -152,7 +152,7 @@ func (p *GRPCPool) call(ctx context.Context, node string, fn func(context.Contex
 	return classified
 }
 
-// injectRequestMeta 把 ctx 里的请求身份写进 outgoing metadata（docs/8.1 §5）。
+// injectRequestMeta 把 ctx 里的请求身份写进 outgoing metadata（docs/logging.md 的请求标识与跨进程主键一节）。
 // 空值不写，避免无意义的高基数空串出现在 Agent 侧日志里。
 func injectRequestMeta(ctx context.Context) context.Context {
 	meta := corelog.RequestMetaFrom(ctx)

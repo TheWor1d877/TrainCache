@@ -1,7 +1,7 @@
 // Package logging 提供日志字段脱敏，供 controller 与 agent 共用。
 //
 // 本包只依赖标准库，不依赖 core 其他包；core 其他包也不依赖本包。
-// 脱敏契约见 docs/8.1-design.md 的「脱敏红线」一节与 5.2 decisions D32。
+// 脱敏契约见 docs/logging.md 的脱敏红线一节与 5.2 decisions D23。
 package logging
 
 import (

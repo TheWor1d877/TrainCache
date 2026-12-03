@@ -1,4 +1,4 @@
-// Package local 实现本地目录后端插件（design 10.1「本地目录契约」、「数据格式」）。
+// Package local 实现本地目录后端插件（design 8.1「本地目录契约」、「数据格式」）。
 //
 // 本地后端把 plugin 包定义的远端键直接映射成 root 下的路径，用于单机验证、
 // PVC 与节点本地盘。写入顺序与其它后端一致：先写全部文件对象，最后写
@@ -44,7 +44,7 @@ const (
 	// 解析 step 号；所有写入路径仍由 layout 函数生成。
 	stepDirPrefix = "step-"
 
-	// 两个标记文件由训练程序与 checkpointd 维护（design 10.1「本地目录契约」），
+	// 两个标记文件由训练程序与 checkpointd 维护（design 8.1「本地目录契约」），
 	// 不属于训练数据，保存时必须排除。
 	doneMarker     = ".done"
 	completeMarker = ".complete"
@@ -169,7 +169,7 @@ func resolve(p plugin.ResolveParams) (plugin.ResolveResult, error) {
 		}
 		if !complete {
 			// 指定的 step 不完整时按契约返回未找到，不把半成品交给调用方；
-			// 多余 rank 仍要带回去，那是 D25 的 WARN 唯一的素材来源。
+			// 多余 rank 仍要带回去，那是 D135 的 WARN 唯一的素材来源。
 			return plugin.ResolveResult{MaxExtraRank: maxExtra}, nil
 		}
 		return plugin.ResolveResult{Found: true, Step: p.Policy.Step, Complete: true, Epoch: epoch}, nil
@@ -229,7 +229,7 @@ func listSteps(taskDir string) ([]int64, error) {
 	return steps, nil
 }
 
-// stepComplete 按 design 10.2 D25 判完整性：实际存在的 rank 集合必须恰好
+// stepComplete 按 design 8.2 D135 判完整性：实际存在的 rank 集合必须恰好
 // 等于 {0 … worldSize-1}。缺任一份判不完整；出现编号 ≥ worldSize 的已提交
 // 份同样判不完整，并把看到过的最大编号经 maxExtra 带回（0 表示没有多余份）。
 // epoch 取第一个可解析的 manifest；rank 从 0 开始扫描，因此 rank 0 存在时它优先。

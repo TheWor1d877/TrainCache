@@ -806,7 +806,7 @@ func TestList(t *testing.T) {
 	}
 }
 
-// TestEvictIgnoresRefcount 覆盖 D28：refcount 不拦 Evict——Acquire 后仍可淘汰
+// TestEvictIgnoresRefcount 覆盖 D21：refcount 不拦 Evict——Acquire 后仍可淘汰
 // 本地副本、块文件消失；Evict 不动 refs 簿记，后续 Release 不受影响。
 func TestEvictIgnoresRefcount(t *testing.T) {
 	s, blocksDir := newTestStore(t, VerifyXXH3)
@@ -854,7 +854,7 @@ func TestEvictIgnoresRefcount(t *testing.T) {
 	}
 }
 
-// TestEvictPinned 覆盖 D28：pin>0 时 Evict 返回 ErrInUse 且块文件仍在；
+// TestEvictPinned 覆盖 D21：pin>0 时 Evict 返回 ErrInUse 且块文件仍在；
 // Unpin 后 Evict 成功、块可被淘汰。
 func TestEvictPinned(t *testing.T) {
 	s, blocksDir := newTestStore(t, VerifyXXH3)
@@ -884,7 +884,7 @@ func TestEvictPinned(t *testing.T) {
 	}
 }
 
-// TestEvictNotFound 覆盖 D28：Evict 对 blocks/ 中不存在的块返回 ErrNotFound
+// TestEvictNotFound 覆盖 D21：Evict 对 blocks/ 中不存在的块返回 ErrNotFound
 // （从未存在、已淘汰过、仅剩 quarantine/ 副本均如此）。
 func TestEvictNotFound(t *testing.T) {
 	s, _ := newTestStore(t, VerifyXXH3)
@@ -915,7 +915,7 @@ func TestEvictNotFound(t *testing.T) {
 	}
 }
 
-// TestEvictThenReput 覆盖 D28 的淘汰后重下路径：Evict 后同内容 Put 复原（同指纹）、
+// TestEvictThenReput 覆盖 D21 的淘汰后重下路径：Evict 后同内容 Put 复原（同指纹）、
 // Open 校验通过、无临时残留。
 func TestEvictThenReput(t *testing.T) {
 	s, blocksDir := newTestStore(t, VerifyXXH3)

@@ -1,6 +1,6 @@
 // Package warmup contains the WarmupTask control-plane logic. This file owns
 // the Pod association contract shared with the mutating webhook and the
-// GateInjectionDegraded condition (docs/7.1-design.md《Webhook 注入》, docs/7.2 D8-D10).
+// GateInjectionDegraded condition (docs/7.1-design.md《Webhook 注入》, docs/7.2 D66-D68).
 package warmup
 
 import (
@@ -29,7 +29,7 @@ import (
 )
 
 // Pod association and injection keys frozen by docs/7.1-design.md《Webhook 注入》
-// and docs/7.2 D8-D10.
+// and docs/7.2 D66-D68.
 const (
 	WarmupEnabledLabel      = "traincache.io/warmup"
 	WarmupEnabledValue      = "enabled"
@@ -44,7 +44,7 @@ const (
 	ReasonGateInjectionDegraded    = "GateInjectionDegraded"
 
 	// EventWarmupTaskMappingFailed is recorded on the Pod when the ordinal
-	// cannot be resolved or does not bind to a PodDetail (D10).
+	// cannot be resolved or does not bind to a PodDetail (D68).
 	EventWarmupTaskMappingFailed = "WarmupTaskMappingFailed"
 )
 
@@ -165,7 +165,7 @@ func ReadyTaskForPod(tasks []traincachev1alpha1.WarmupTask, pod *corev1.Pod) *tr
 	return nil
 }
 
-// ResolvePodIndex implements D10: the indexed-Job label wins; otherwise the
+// ResolvePodIndex implements D68: the indexed-Job label wins; otherwise the
 // last "-<ordinal>" segment of the Pod name is parsed. A present but malformed
 // label is an error and does not silently fall back to the Pod name.
 func ResolvePodIndex(pod *corev1.Pod) (int32, error) {
@@ -196,7 +196,7 @@ func ResolvePodIndex(pod *corev1.Pod) (int32, error) {
 }
 
 // BindPodIndex verifies that index is inside 0..PodCount-1 and maps to a
-// declared PodDetail (D8). Without a PodDetail the Pod cannot be bound to a
+// declared PodDetail (D66). Without a PodDetail the Pod cannot be bound to a
 // readiness row or score key.
 func BindPodIndex(task *traincachev1alpha1.WarmupTask, index int32) (traincachev1alpha1.PodDetail, error) {
 	if task == nil {

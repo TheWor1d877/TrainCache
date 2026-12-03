@@ -1,313 +1,187 @@
-# CLI 接口
+# 命令行接口
 
-TrainCache 仓库里有三个命令行程序：`traincache` 与 Agent 通信，`trainpublish` 发布数据集，`traincacheds` 做数据集管理与回收。三个程序都只调用 core 库对外暴露的接口，不重复实现缓存索引、块下载与落盘逻辑。
+三个命令行工具的接口契约：flag、输出格式、错误文案与退出码。每个子命令的 flag 表、输出字段与错误文案是调用方的唯一依据，这三处有改动时同步修改这份文档。
 
-## 定位与连接模型
+## 落点与装配
 
-- `traincache` 有五条子命令：`prefetch`、`node status`、`status`、`ls`、`resolve`。前四条通过 gRPC 访问 Agent，明文传输不带 TLS；`resolve` 只访问控制面的 HTTP 端点，不发 gRPC 请求。
-- `--endpoint` 决定连哪台 Agent，留空表示按节点名自动解析。连接惰性建立，第一次 RPC 才拨号，每条 RPC 的 context 超时 10 秒。
-- `--node` 是请求里的校验字段，告诉服务端预期操作哪台机器，填错节点名由 Agent 拒绝。留空 `--endpoint` 时，`--node` 还用来解析 Agent 地址。
-- `--controller` 是控制面地址，只在按节点名解析地址时用到。
-- `--endpoint` 与 `--controller` 由各子命令自己注册，必须写在子命令之后。`traincache --endpoint X prefetch ...` 被当成未知子命令，退出码 2。
-- 任务进度靠反复调用 `status` 获取。
+| 工具 | 作用 | 源码 | 分发方式 |
+|---|---|---|---|
+| `traincache` | Agent 的 gRPC 客户端，子命令有 `prefetch`、`node status`、`status`、`ls`、`resolve` | `agent/cmd/traincache` | 与 Agent 同 tag 构建，随 Agent 镜像分发 |
+| `trainpublish` | 把本地 tar 切块上传到对象存储并提交一次索引快照 | `core/cmd/trainpublish` | 随 Agent 镜像分发 |
+| `traincacheds` | 列举、统计、删除与回收对象存储里的数据集索引 | `core/cmd/traincacheds` | 随 Agent 镜像分发 |
 
-### 地址解析顺序
+`traincache` 与 Agent 同 tag 构建，没有版本查询命令，版本以镜像 tag 为准。
 
-`--endpoint` 非空时直接用它，不再解析。留空时按下面顺序取第一个可用的结果：
+每个子命令在自己的 FlagSet 上注册 flag，所以 flag 必须写在子命令之后；`traincache --endpoint X prefetch ...` 被当成未知子命令，退出 2。
 
-1. 环境变量 `NODE_NAME` 等于 `--node`：用 `127.0.0.1:9410`。Agent DaemonSet 用 Downward API 把所在节点名注入 `NODE_NAME`，目标节点就是本机时走这条。
-2. `--node` 非空：向控制面发 `GET /resolve?node=<节点名>`，拿回候选地址数组，按数组顺序逐个试连，第一个连上的就用。每个候选的试连超时 2 秒；一个都连不上时报错退出 1。
-3. `--node` 为空：用 `127.0.0.1:9410`。
+## 公共参数
 
-试连判据是 gRPC 连接进入 Ready，即目标端口上有 Agent 在应答；端口能连上但没有 Agent 应答不算连上。
+`traincache` 的五个子命令共用同一批 flag，`resolve` 例外。
+
+| flag | 类型 | 默认值 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--endpoint` | string | 空 | 否 | Agent 的 gRPC 地址，非空时直接用它建连；`resolve` 没有这个 flag |
+| `--controller` | string | 环境变量 `TRAINCACHE_CONTROLLER_ENDPOINT`，未设置时 `traincache-controller-manager.traincache.svc:9412` | 否 | 控制面地址，按节点名解析 Agent 地址时向它发起查询；不带 scheme 时按 `http://` 处理；`ls` 注册了它但用不到 |
+| `--node` | string | 空 | `prefetch`、`node status`、`status`、`resolve` 必填，`ls` 没有 | 目标节点名，填入请求的 `node`；`--endpoint` 留空时还用它解析地址；CLI 只校验非空，节点名与实际目标不符由 Agent 拒绝 |
+| `--task-id` | string | 空 | `prefetch`、`status` 必填 | 预热任务 ID，填入请求的 `task_id`；`prefetch` 里同时是幂等键，同一 id 提交不同内容时 Agent 返回 `AlreadyExists` |
+| `--dataset` | string | 空 | `ls` 必填，`prefetch` 带 `--files` 时必填 | dataset 名，填入请求的 `dataset`；`ls` 留空时本地打印 `ls: --dataset 必填` 并退出 2，不发 RPC |
+| `--snapshot-id` | string | 空，即当前 CURRENT | 否 | 快照 ID，填入请求的 `snapshot_id` |
+
+连接惰性建立，第一次 RPC 才拨号，每 RPC 的 context 超时 10 秒。
+
+## 地址解析
+
+`--endpoint` 非空时直接用它，留空时按顺序取第一个命中的结果。
+
+| 顺序 | 条件 | 选出的地址 |
+|---|---|---|
+| 1 | `--node` 为空 | `127.0.0.1:9410` |
+| 2 | 环境变量 `NODE_NAME` 等于 `--node` | `127.0.0.1:9410` |
+| 3 | 其余情况 | 向控制面发 `GET /resolve?node=<节点名>`，响应体是候选地址的 JSON 数组，按数组顺序逐个试连，用第一个连上的 |
+
+控制面非 200 响应、数组为空、控制面不可达、候选全部连不上都退出 1；单个候选试连超时 2 秒。试连判据是 gRPC 连接进入 Ready，端口可连但没有 Agent 应答不算连上。
 
 ## traincache prefetch
-
-用法：
 
 ```
 traincache prefetch --path PATH --node NODE (--chunks PATH:CHUNK,... | --files TAR,...) [--dataset NAME] [--snapshot-id ID] [--priority p0|p1|p2|p3]
 ```
 
-参数：
+| flag | 类型 | 默认值 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--path` | string | 空 | 是 | 数据路径前缀，作为请求 `prefixes` 的唯一元素 |
+| `--chunks` | string | 空 | 与 `--files` 二选一 | 逗号分隔的精确块清单，每项形如 `path:chunk`，填成请求 `chunks` 里的一个 `ChunkRef` |
+| `--files` | string | 空 | 与 `--chunks` 二选一，且要同时给 `--dataset` | 逗号分隔的 tar 分片名，CLI 先调 `ListSnapshot` 展开成分片里的块，再填入请求 `chunks` |
+| `--priority` | string | `p0` | 否 | 预取优先级，取值 `p0`、`p1`、`p2`、`p3`，大小写与首尾空格不敏感，映射到 `PreheatPriority` 枚举的 `P0` 到 `P3` |
 
-- `--endpoint`：string，默认空，可选。Agent 的 gRPC 地址；留空表示按节点名自动解析，顺序见「地址解析顺序」。
-- `--controller`：string，默认取 `TRAINCACHE_CONTROLLER_ENDPOINT`，未设置时为 `traincache-controller-manager.traincache.svc:9412`，可选。控制面地址，用来按节点名解析 Agent 地址；不带 scheme 时按 `http://` 处理。
-- `--task-id`：string，必填。预热任务 ID，同时是幂等键，原样填入请求的 `task_id`；同一个 id 提交不同内容时 Agent 返回 `AlreadyExists`。
-- `--path`：string，必填。数据路径前缀，作为请求 `prefixes` 列表的唯一元素。
-- `--node`：string，必填。目标节点，原样填入请求的 `node`；CLI 只校验非空，语义校验在 Agent 侧。
-- `--chunks`：string，可选。逗号分隔的精确块清单，每项形如 `path:chunk`，每项构造一个 `ChunkRef` 填入请求的 `chunks`。与 `--files` 互斥，两者至少给一个。
-- `--files`：string，可选。逗号分隔的 tar 分片名，必须同时给 `--dataset`。CLI 先调 `ListSnapshot`（不带 prefix）把分片名展开成块，再填入请求的 `chunks`；分片名在快照里找不到时退出 1。
-- `--dataset`：string，可选。dataset 名，原样填入请求的 `dataset`。
-- `--snapshot-id`：string，可选。快照 ID，留空表示当前 CURRENT。
-- `--priority`：string，默认 `p0`。取值 `p0|p1|p2|p3`，大小写与首尾空格不敏感，映射到 `PreheatPriority` 枚举的 `P0` 到 `P3`。
+主链路按以下顺序执行：
 
-输出固定一行 `accepted=<bool> task_id=<id> <message>`，字段取自响应。`accepted=false` 仍退出 0，拒绝原因写在 `message` 里；`message` 为空时行尾留一个空格。
+1. `parse_args` 校验 `--task-id`、`--path`、`--node` 三者非空，`--chunks` 与 `--files` 只能给一个。
+2. `--chunks` 的每项按最后一个冒号切成 `path` 与 `chunk`，`chunk` 须为非负整数，填成请求 `chunks` 里的一个 `ChunkRef`。
+3. `--files` 调 `NodeService.ListSnapshot`，请求带 `dataset`、`snapshot_id`，`prefix` 留空。
+4. 用快照条目的 `path` 精确匹配分片名，同一分片名只处理一次，处理顺序按命令行给出的顺序，分片内按 `chunk` 升序；每个命中条目生成一个 `ChunkRef`。
+5. 调 `PreheatService.SubmitPreheat`，`generation` 字段不设置。
 
-`--files` 的分片名先用 `traincache ls --dataset NAME` 查。
+参数错误的 stderr 文案均附用法，退出 2。
+
+| 触发条件 | stderr 文案 |
+|---|---|
+| `--task-id`、`--path`、`--node` 有一个为空 | `prefetch: --task-id 与 --path 与 --node 必填` |
+| `--chunks` 与 `--files` 同时给 | `prefetch: --chunks 与 --files 只能给一个` |
+| `--chunks` 与 `--files` 都没给 | `prefetch: --chunks 或 --files 至少给一个` |
+| `--files` 没给 `--dataset` | `prefetch: --files 需要 --dataset 才能展开分片` |
+| `--priority` 取值非法 | `prefetch: --priority="p9" 非法(仅支持 p0|p1|p2|p3)` |
+| `--chunks` 项格式非法 | `prefetch: 块 "abc" 非法(需为 path:chunk)` |
+
+有分片名在快照里一个条目都没命中时，stderr 打印 `traincache: prefetch: 快照中找不到分片 <逗号分隔的分片名>`，退出 1。
+
+输出固定一行 `accepted=<bool> task_id=<id> <message>`，三个字段取自响应；`accepted=false` 仍退出 0，拒绝原因在 `message` 里；`message` 为空时行尾保留一个空格。
 
 ## traincache node status
 
-用法：
+用法 `traincache node status --node NODE [--item agent|catalog|space|tasks|rescan]`。
 
-```
-traincache node status --node NODE [--item agent|catalog|space|tasks|rescan]
-```
+| flag | 类型 | 默认值 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--item` | string | 空，即全量 | 否 | 只输出指定的一项；空串映射到 `UNSPECIFIED`，取值 `agent`、`catalog`、`space`、`tasks`、`rescan`，大小写与首尾空格不敏感，不支持缩写，非法取值打印 `node status: --item="x" 非法(仅支持 agent|catalog|space|tasks|rescan)` 并退出 2 |
 
-输出是两列表格（键、值），左对齐、列间两空格。`NODE` 行不受 `--item` 影响，永远先输出，其余行按 `--item` 取子集。
+调 `NodeService.GetNodeStatus`。输出是两列表格（键、值），左对齐，列间两空格；`NODE` 行总是第一行。
 
-参数：
-
-- `--endpoint`：string，默认空，可选。Agent 的 gRPC 地址；留空表示按节点名自动解析，顺序见「地址解析顺序」。
-- `--controller`：string，默认取 `TRAINCACHE_CONTROLLER_ENDPOINT`，未设置时为 `traincache-controller-manager.traincache.svc:9412`，可选。控制面地址，用来按节点名解析 Agent 地址；不带 scheme 时按 `http://` 处理。
-- `--node`：string，必填。目标节点，原样填入请求的 `node`；CLI 只校验非空，语义校验在 Agent 侧。
-- `--item`：string，默认空，可选。取值 `agent|catalog|space|tasks|rescan`，留空表示全量；大小写与首尾空格不敏感，不支持缩写，非法取值退出 2。
-
-输出键：
-
-| 键 | 出现在 `--item` | 值 |
+| 键 | 出现时机 | 值 |
 |---|---|---|
-| `NODE` | 总是 | 响应里的节点名 |
-| `AGENT` | 全量、`agent` | `true` 或 `false` |
-| `CACHE_ROOT` | 全量、`space` | 缓存根目录路径 |
-| `CACHED_BYTES` | 全量、`space` | 已缓存字节数，十进制 |
-| `FREE_BYTES` | 全量、`space` | 剩余空间字节数，十进制 |
-| `RUNNING_TASKS` | 全量、`tasks` | 运行中预热任务数，十进制 |
-| `RESCAN_PHASE` | 全量、`rescan` | `SAMPLING` / `FULL_SCAN` / `DONE`，响应未带 rescan 时为 `-` |
-| `CATALOG` | `catalog` | 每个已登记 dataset/snapshot 一行，形如 `<dataset>/<snapshot> shards=<n> entries=<n>`，catalog 为空时没有这一组行 |
+| `NODE` | 总是 | 响应里的 `node` |
+| `AGENT` | 全量、`--item agent` | `true` 或 `false` |
+| `CACHE_ROOT`、`CACHED_BYTES`、`FREE_BYTES` | 全量、`--item space` | 缓存根目录路径、已缓存字节数、剩余空间字节数，后两者十进制 |
+| `RUNNING_TASKS` | 全量、`--item tasks` | 运行中的预热任务数，十进制 |
+| `RESCAN_PHASE` | 全量、`--item rescan` | `SAMPLING`、`FULL_SCAN`、`DONE`；响应未带 rescan 时为 `-` |
+| `CATALOG` | 仅 `--item catalog` | 每个已登记 dataset 与 snapshot 一行，形如 `<dataset>/<snapshot> shards=<n> entries=<n>`；catalog 为空时没有这组行 |
+
+`traincache node` 不带子命令打印 `traincache: node 需要子命令(status)`，未知子命令打印 `traincache: 未知 node 子命令 "x"(仅支持 status)`，都退出 2。
 
 ## traincache status
 
-用法：
-
-```
-traincache status --node NODE --task-id ID
-```
-
-参数：
-
-- `--endpoint`：string，默认空，可选。Agent 的 gRPC 地址；留空表示按节点名自动解析，顺序见「地址解析顺序」。
-- `--controller`：string，默认取 `TRAINCACHE_CONTROLLER_ENDPOINT`，未设置时为 `traincache-controller-manager.traincache.svc:9412`，可选。控制面地址，用来按节点名解析 Agent 地址；不带 scheme 时按 `http://` 处理。
-- `--node`：string，必填。目标节点，只做非空校验，请求里只带 `task_id`。
-- `--task-id`：string，必填。预热任务 ID，原样填入请求的 `task_id`。
-
-输出是两列表格，行序固定：
+用法 `traincache status --node NODE --task-id ID`。无独有 flag。调 `PreheatService.GetPreheatStatus`，请求只带 `task_id`，`--node` 不参与请求、只用于建连。输出是两列表格，行序固定。
 
 | 键 | 值 |
 |---|---|
 | `TASK_ID` | 任务 id |
-| `NODE` | 响应里的 `node` 字段值 |
+| `NODE` | 响应里的 `node` |
 | `PATHS` | 响应 `paths` 用逗号拼接，无空格 |
-| `STATE` | `QUEUED` / `RUNNING` / `DONE` / `ERROR` |
-| `TOTAL_BLOCKS` / `COMPLETED_BLOCKS` / `FAILED_BLOCKS` | 十进制整数 |
-| `STARTED_AT` / `UPDATED_AT` | RFC3339，时间戳缺失或非法显示 `-` |
+| `STATE` | `QUEUED`、`RUNNING`、`DONE`、`ERROR` |
+| `TOTAL_BLOCKS`、`COMPLETED_BLOCKS`、`FAILED_BLOCKS` | 总块数、已完成块数、失败块数，十进制 |
+| `STARTED_AT`、`UPDATED_AT` | 开始时间与最近更新时间，RFC3339，时间戳缺失或非法为 `-` |
 
 ## traincache ls
 
-用法：
+用法 `traincache ls --dataset NAME [--snapshot-id ID] [--prefix P] [--chunks]`。
 
-```
-traincache ls --dataset NAME [--snapshot-id ID] [--prefix P] [--chunks]
-```
+| flag | 类型 | 默认值 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--prefix` | string | 空，即不过滤 | 否 | 路径前缀过滤，填入请求的 `prefix` |
+| `--chunks` | bool | `false` | 否 | 展开到块级明细；默认按文件聚合，只影响输出形态 |
 
-列出某个 dataset 快照的条目，只发一次 `ListSnapshot` 请求，响应里的条目就是全部输出。默认按文件聚合，用来看有哪些 tar 分片、各多少块多少字节；`--chunks` 展开到块级明细。
+调一次 `NodeService.ListSnapshot`，请求带 `dataset`、`snapshot_id`、`prefix`。输出带表头，左对齐，列间两空格，数字十进制：默认表头为 `FILE  CHUNKS  BYTES`，一个 tar 分片一行，三列是条目路径、块数、字节合计；带 `--chunks` 时表头为 `FILE  CHUNK  BYTES`，一个块一行，三列是条目路径、块序号（从 0 起）、字节数。
 
-参数：
-
-- `--endpoint`：string，默认空，可选。Agent 的 gRPC 地址；留空表示按节点名自动解析，顺序见「地址解析顺序」。
-- `--controller`：string，默认取 `TRAINCACHE_CONTROLLER_ENDPOINT`，未设置时为 `traincache-controller-manager.traincache.svc:9412`，可选。控制面地址，用来按节点名解析 Agent 地址；不带 scheme 时按 `http://` 处理。`ls` 没有 `--node`，用不到这个地址。
-- `--dataset`：string，必填。dataset 名，原样填入请求的 `dataset`；留空时 CLI 本地报 usage 错误并退出 2，不发 RPC。
-- `--snapshot-id`：string，可选。快照 ID，留空表示当前 CURRENT。
-- `--prefix`：string，可选。路径前缀过滤，原样填入请求的 `prefix`；留空表示不过滤。
-- `--chunks`：bool，默认 `false`，可选。展开到块级明细，默认按文件聚合。
-
-输出带表头，左对齐、列间两空格，数字十进制，按路径字节序升序（ASCII 分片名即字典序）：
-
-| 模式 | 表头 | 每行 |
-|---|---|---|
-| 默认（文件聚合） | `FILE  CHUNKS  BYTES` | 一个 tar 分片一行：文件名、块数、字节合计 |
-| `--chunks` | `FILE  CHUNK  BYTES` | 一个块一行，按 `(FILE, CHUNK)` 升序，`CHUNK` 从 0 起 |
-
-```bash
-# 文件级：看有哪些分片、各多少块
-traincache ls --dataset coco
-# FILE           CHUNKS  BYTES
-# coco-000.tar   1024    8589934592
-# coco-001.tar   1024    8589934592
-
-# 块级明细，按前缀过滤
-traincache ls --dataset coco --prefix coco-001 --chunks
-# FILE           CHUNK  BYTES
-# coco-001.tar   0      8388608
-# coco-001.tar   1      8388608
-```
-
-`FILE` 是条目路径，当前发布物就是 tar 文件名。无匹配条目时只输出表头，退出 0。
+文件级按 `FILE` 字节序升序，块级按 `(FILE, CHUNK)` 升序；无匹配条目时只输出表头，退出 0。
 
 ## traincache resolve
 
-用法：
+用法 `traincache resolve --node NODE`。只有 `--controller` 与 `--node` 两个 flag，传 `--endpoint` 按 flag 解析失败退出 2；`--node` 为空时打印 `resolve: --node 必填` 并退出 2。
 
-```
-traincache resolve --node NODE [--controller ADDR]
-```
-
-按节点名解析 Agent 地址，每个候选地址一行，按优先顺序打印。解析规则与「地址解析顺序」一致：`--node` 为空时报参数错误退出 2；环境变量 `NODE_NAME` 等于 `--node` 时打印 `127.0.0.1:9410`；其余情况向控制面发 `GET /resolve?node=<节点名>`，把返回的候选数组逐行打印。
-
-`resolve` 不发 gRPC 请求，只查控制面，也不试连候选地址；打印的顺序就是 CLI 拨号时的试连顺序。
-
-参数：
-
-- `--node`：string，必填。目标节点名，原样填进控制面查询参数。
-- `--controller`：string，默认取 `TRAINCACHE_CONTROLLER_ENDPOINT`，未设置时为 `traincache-controller-manager.traincache.svc:9412`，可选。控制面地址，不带 scheme 时按 `http://` 处理。
-
-控制面返回 404 表示该节点没有 Agent 地址，返回 500 表示查询本身失败；两种情况都打印错误并退出 1。控制面连不上时同样退出 1。
-
-```bash
-# 按节点名解析 Agent 地址，退出码 0
-traincache resolve --node worker-01
-# 10.0.0.5:9410
-# 192.168.1.10:9410
-```
+输出是候选地址，每行一个，如 `10.0.0.5:9410`，顺序就是 `prefetch`、`node status`、`status` 拨号时的试连顺序。不建 gRPC 连接，也不试连候选地址，只查询控制面；控制面非 200 响应或不可达时打印错误，退出 1。
 
 ## 退出码
 
-- `0`：成功。`accepted=false` 也算成功；`help`、`-h`、`--help`（含 `node` 层）返回 0。
-- `1`：建连失败；按节点名解析地址时控制面不可达、该节点没有 Agent 地址、候选地址一个都连不上；RPC 失败（超时、`Unavailable`、`InvalidArgument`、`NotFound`、`AlreadyExists`、`Unimplemented` 一律归此码）；`prefetch --files` 在快照里找不到分片。
-- `2`：无参数；未知子命令；`node` 缺子命令或未知 `node` 子命令；flag 解析失败；出现位置参数；必填项为空；`prefetch` 的 `--chunks` 与 `--files` 同时给或都没给、`--files` 缺 `--dataset`、`--chunks` 的项不是 `path:chunk`；`--priority` 或 `--item` 取值非法。
-
-## 示例
-
-```bash
-# 提交预热，退出码 0：accepted=true task_id=t-1026-01 ...
-traincache prefetch --endpoint 127.0.0.1:9410 --node worker-01 \
-  --task-id t-1026-01 --path /train-data --dataset coco \
-  --files coco-000.tar,coco-001.tar --priority p1
-
-# 全量节点状态，退出码 0
-traincache node status --node worker-01
-# NODE          worker-01
-# AGENT         true
-# CACHED_BYTES  1073741824
-
-# 只查 catalog，退出码 0：CATALOG  coco/snap-20261020 shards=8 entries=1000000
-traincache node status --node worker-01 --item catalog
-
-# 列快照里的 tar 分片，退出码 0
-traincache ls --dataset coco --snapshot-id snap-20261020
-# FILE          CHUNKS  BYTES
-# coco-000.tar  8192    68719476736
-
-# 查任务进度，退出码 0
-traincache status --node worker-01 --task-id t-1026-01
-
-# 按节点名解析 Agent 地址，退出码 0
-traincache resolve --node worker-01
-# 10.0.0.5:9410
-# 192.168.1.10:9410
-
-# --chunks 与 --files 都没给：stderr 提示 prefetch: --chunks 或 --files 至少给一个 并附用法，退出码 2
-traincache prefetch --node worker-01 --path /train-data --task-id t-1026-01
-
-# 优先级非法：prefetch: --priority="p9" 非法(仅支持 p0|p1|p2|p3)，退出码 2
-traincache prefetch --node worker-01 --path /train-data --task-id t-1026-01 \
-  --dataset coco --files coco-000.tar --priority p9
-
-# Agent 不可达：traincache: GetNodeStatus 失败: rpc error: code = Unavailable ...，退出码 1
-traincache node status --node worker-01 --endpoint 127.0.0.1:1
-```
-
-## gRPC 接口对应
-
-前四条子命令各调一个 RPC，请求字段与来源：
-
-| 子命令 | RPC | 请求字段 | 来源 |
-|---|---|---|---|
-| `prefetch` | `PreheatService.SubmitPreheat` | `task_id` | `--task-id` |
-| `prefetch` | `PreheatService.SubmitPreheat` | `node` | `--node` |
-| `prefetch` | `PreheatService.SubmitPreheat` | `dataset` | `--dataset` |
-| `prefetch` | `PreheatService.SubmitPreheat` | `snapshot_id` | `--snapshot-id` |
-| `prefetch` | `PreheatService.SubmitPreheat` | `prefixes` | 只含 `--path` 的单元素列表 |
-| `prefetch` | `PreheatService.SubmitPreheat` | `chunks` | `--chunks` 解析出的 `ChunkRef`，或 `--files` 经 `ListSnapshot` 展开出的块 |
-| `prefetch` | `PreheatService.SubmitPreheat` | `priority` | `--priority` |
-| `prefetch` | `PreheatService.SubmitPreheat` | `generation` | 不设置 |
-| `status` | `PreheatService.GetPreheatStatus` | `task_id` | `--task-id`，`--node` 不参与请求 |
-| `node status` | `NodeService.GetNodeStatus` | `node` | `--node` |
-| `node status` | `NodeService.GetNodeStatus` | `item` | `--item`，留空映射为 `UNSPECIFIED` |
-| `ls` | `NodeService.ListSnapshot` | `dataset` | `--dataset` |
-| `ls` | `NodeService.ListSnapshot` | `snapshot_id` | `--snapshot-id` |
-| `ls` | `NodeService.ListSnapshot` | `prefix` | `--prefix`，`--chunks` 只决定输出形态 |
-
-协议里的 `UpdatePreheat`、`CancelPreheat`、`ReportBlocks` 三个 RPC 没有对应的 CLI 子命令。
-
-`resolve` 不调 gRPC，它发的是控制面的 HTTP 请求 `GET /resolve?node=<节点名>`，响应体是候选地址的 JSON 数组。
-
-## 版本与兼容
-
-CLI 与 `traincache-agentd` 同源码、同 git tag 构建，随 Agent 镜像分发，版本号以镜像 tag 为准，`traincache` 自身不提供版本查询。跨版本混用时以 Agent 镜像内的同一份二进制为准。flag 名、输出字段与退出码随大版本可能变动，版本历史记在 `CHANGELOG.md`。
+| 码 | 含义 | 触发场景 |
+|---|---|---|
+| 0 | 成功 | 正常返回；`accepted=false`；`ls` 无匹配条目；`help`、`-h`、`--help`（含 `node` 层的 help） |
+| 1 | 建连或寻址失败 | 控制面不可达、非 200 响应、节点没有 Agent 地址、候选全部连不上；RPC 失败时任一 gRPC 状态码（超时、`Unavailable`、`InvalidArgument`、`NotFound`、`AlreadyExists`、`Unimplemented`）都归此码；`prefetch --files` 在快照里找不到分片 |
+| 2 | 参数与用法错误 | 无参数；未知子命令；`node` 缺子命令或未知 node 子命令；flag 解析失败；出现位置参数；必填 flag 为空；`--chunks` 与 `--files` 同时给或都没给、`--files` 缺 `--dataset`、`--chunks` 项格式非法；`--priority` 或 `--item` 取值非法 |
 
 ## trainpublish
-
-把本地 tar 切块上传并提交一次索引快照的独立命令，源码在 `core/cmd/trainpublish`，可执行文件名 `trainpublish`。
 
 ```
 trainpublish --dataset NAME [options] <tar> [<tar>...]
 trainpublish --dataset NAME --check-dataset PATH
 ```
 
-参数：
+| flag | 类型 | 默认值 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--dataset` | string | 空 | 是 | 目标 dataset 名，写入 `dataset/<name>/` 前缀，须与 DataSet 的 `spec.datasetName` 一致 |
+| `--endpoint` | string | 环境变量 `TRAINCACHE_OBJSTORE_ENDPOINT`，未设置时 `127.0.0.1:9000` | 否 | S3 兼容端点，不带 scheme |
+| `--access-key` | string | 环境变量 `TRAINCACHE_OBJSTORE_ACCESS_KEY` | 否 | 静态 AK |
+| `--secret-key` | string | 环境变量 `TRAINCACHE_OBJSTORE_SECRET_KEY` | 否 | 静态 SK |
+| `--bucket` | string | 环境变量 `TRAINCACHE_OBJSTORE_BUCKET`，未设置时 `traincache` | 否 | 桶名，单桶 |
+| `--secure` | bool | 环境变量 `TRAINCACHE_OBJSTORE_SECURE`，取 `1`、`true`、`yes` 为真 | 否 | 用 TLS 连对象存储 |
+| `--chunk-size` | int64 | `67108864` | 否 | 切块字节数，须大于 0；只在空桶首次发布生效，桶里已有声明时沿用声明值，显式传入不同值时退出 1 |
+| `--concurrency` | int | `4` | 否 | 并发上传数，须大于 0 |
+| `--work-dir` | string | 空，即系统临时目录 | 否 | 临时目录的父目录，在这个目录下再建一个 `trainpublish-` 前缀目录 |
+| `--keep-work-dir` | bool | `false` | 否 | 保留临时目录，并在 stderr 打印 `trainpublish: keeping work dir <dir>` |
+| `--probe-conditional-write` | bool | 环境变量 `TRAINCACHE_OBJSTORE_PROBE_CONDITIONAL_WRITE` | 否 | 发布前探测后端条件写，探测失败退出 1 |
+| `--check-dataset` | string | 空 | 否 | 只校验模式：读桶里的格式声明并校验该 DataSet 文件，不上传、不推进 CURRENT；设置时 `--dataset` 必填且不能带 tar 位置参数 |
 
-- `--dataset`：string，必填。目标 dataset，写入 `dataset/<name>/` 前缀；须与 DataSet 的 `spec.datasetName` 一致。
-- `--endpoint`：string，默认取 `TRAINCACHE_OBJSTORE_ENDPOINT`，未设置时为 `127.0.0.1:9000`，可选。S3 兼容端点，不带 scheme。
-- `--access-key`：string，默认取 `TRAINCACHE_OBJSTORE_ACCESS_KEY`，可选。静态 AK。
-- `--secret-key`：string，默认取 `TRAINCACHE_OBJSTORE_SECRET_KEY`，可选。静态 SK。
-- `--bucket`：string，默认取 `TRAINCACHE_OBJSTORE_BUCKET`，未设置时为 `traincache`，可选。单桶。
-- `--secure`：bool，默认取 `TRAINCACHE_OBJSTORE_SECURE`，可选。用 TLS 连对象存储。
-- `--chunk-size`：int64，默认 `67108864`（64 MiB），可选，必须大于 0。切块字节数，只在空桶首次发布生效，桶里已有格式声明时沿用声明值，显式传不同值直接报错；须与 DataSet 的 `spec.chunkSize` 一致。
-- `--concurrency`：int，默认 `4`，可选，必须大于 0。并发上传数。
-- `--work-dir`：string，默认系统临时目录下的 `trainpublish-` 前缀目录，可选。切块临时目录。
-- `--keep-work-dir`：bool，默认 `false`，可选。保留临时目录，供排障用。
-- `--probe-conditional-write`：bool，默认取 `TRAINCACHE_OBJSTORE_PROBE_CONDITIONAL_WRITE`，可选。发布前探测后端条件写，探测失败即退出。
-- `--check-dataset`：string，默认空，可选。只校验模式：只读桶里的格式声明并校验该 DataSet 文件，不上传、不推进 CURRENT；设置时 `--dataset` 必填且禁止 tar 位置参数。
+flag 显式值优先于环境变量。
 
-flag 显式值优先于环境变量；环境变量名与 Agent 的 `TRAINCACHE_OBJSTORE_*` 同名，口径一致。
+桶格式声明写在对象键 `_traincache/format.json`，内容 `{"version":1,"chunkSize":<int64>}`。主链路按以下顺序执行：
 
-桶格式声明。块大小按桶固定，同一桶内所有 dataset 共用，块名与索引偏移都由它推出。
+1. 首次发布用条件写（`If-None-Match: *`）写入声明，并发首次发布只有一个进程写成功、其余回读已有声明。
+2. 后端不支持条件写、声明里的 `version` 不是 1、`chunkSize` 不大于 0 都退出 1。
+3. 每个 tar 的 `Path` 取 `filepath.Base`，重复文件名返回 `ErrDuplicatePath`，退出 1。
+4. 按 `--chunk-size` 切块，按 `--concurrency` 并发上传，最后提交一次索引快照并推进 CURRENT。
 
-首次发布在创建 store 之后、上传之前，用条件写（`If-None-Match: *`）写入对象键 `_traincache/format.json`，内容为 `{"version":1,"chunkSize":<int64>}`。并发首次发布只有一个进程写成功，其余进程回读已有声明。后端不支持条件写时直接报错退出。
-
-之后的发布只读这份声明：`--chunk-size` 沿用声明值，显式传入与声明不同的值则退出 1。桶里已有数据但还没有声明时，第一次发布要显式传历史块大小，否则会按默认 64 MiB 写入声明。块大小要改动时，清空桶重新发布，或者换一个新桶：原地改值会让旧块名和偏移与新索引对不上。
-
-每个 tar 的 `Path` 取文件名（`filepath.Base`），重复文件名直接报 `ErrDuplicatePath`。全部块上传成功后提交索引并推进 CURRENT。发布成功时 stdout 只有一行：
+`--check-dataset` 模式走另一条链路：读桶里的格式声明，按声明里的 `chunkSize` 校验该 DataSet 文件，不上传、不推进 CURRENT。
 
 ```
-snapID=<id> entries=<n> bytes=<n> unique_blocks=<n>
-```
-
-退出码：
-
-- `0`：发布成功，或 `--check-dataset` 校验通过。
-- `1`：文件打开、对象存储、格式声明、探测或发布失败；`--check-dataset` 校验不一致，或桶里还没有格式声明。
-- `2`：缺 `--dataset`、没有 tar 参数、`--chunk-size` 不大于 0、`--concurrency` 不大于 0、`--check-dataset` 与 tar 位置参数同时出现、flag 解析失败。
-
-```bash
-export TRAINCACHE_OBJSTORE_ENDPOINT=s3.example.com:9000
-export TRAINCACHE_OBJSTORE_ACCESS_KEY=...
-export TRAINCACHE_OBJSTORE_SECRET_KEY=...
-
 trainpublish --dataset coco --bucket traincache \
   --chunk-size 67108864 /data/coco-000.tar /data/coco-001.tar
 # snapID=20261026T120000Z-a1b2c3 entries=1000000 bytes=68719476736 unique_blocks=980000
-
 trainpublish --dataset coco --bucket traincache --check-dataset /data/coco-dataset.yaml
 # ok dataset=coco chunk_size=67108864 dataset_file=/data/coco-dataset.yaml
 ```
 
+退出码：`0` 发布成功或校验通过；`1` 文件打开、对象存储、格式声明、探测、发布失败，`--check-dataset` 校验不一致，或桶里还没有格式声明；`2` 缺 `--dataset`、没有 tar 参数、`--chunk-size` 或 `--concurrency` 不大于 0（仅发布模式校验）、`--check-dataset` 与 tar 位置参数同时出现、flag 解析失败。
+
 ## traincacheds
-
-数据集管理命令，源码在 `core/cmd/traincacheds`。查询面只读索引侧对象，不发任何写请求；写面两个命令：`rm` 提交一个新快照完成删除，`gc` 触发一次回收。两者默认只预览，`--yes` 才落盘。
-
-用法：
 
 ```
 traincacheds ls datasets
@@ -318,46 +192,97 @@ traincacheds rm           <ds> (--path p.tar[,p.tar] | --prefix p/) [--dry-run] 
 traincacheds gc           <ds> [--orphan-blocks] [--orphan-grace 24h] [--dry-run] [--yes]
 ```
 
-对象存储参数：
+| flag | 类型 | 默认值 | 必填 | 说明 |
+|---|---|---|---|---|
+| `--endpoint` | string | 环境变量 `TRAINCACHE_OBJSTORE_ENDPOINT`，未设置时 `127.0.0.1:9000` | 否 | S3 兼容端点，不带 scheme |
+| `--access-key` | string | 环境变量 `TRAINCACHE_OBJSTORE_ACCESS_KEY` | 否 | 静态 AK |
+| `--secret-key` | string | 环境变量 `TRAINCACHE_OBJSTORE_SECRET_KEY` | 否 | 静态 SK |
+| `--bucket` | string | 环境变量 `TRAINCACHE_OBJSTORE_BUCKET`，未设置时 `traincache` | 否 | 桶名，单桶 |
+| `--secure` | bool | 环境变量 `TRAINCACHE_OBJSTORE_SECURE`，取 `1`、`true`、`yes` 为真 | 否 | 用 TLS 连对象存储 |
+| `--prefix` | string | 空 | 否 | `ls entries` 的路径前缀过滤；`rm` 的前缀，展开成待删除条目 |
+| `--limit` | int | `0`，即不限 | 否 | `ls entries` 只保留前 n 条，不得小于 0 |
+| `--path` | string | 空 | `rm` 必填（与 `--prefix` 二选一） | `stat` 只统计该路径命中的条目；`rm` 是逗号分隔的待删除路径，去空项并按首次出现去重 |
+| `--dry-run` | bool | `false` | 否 | `rm`、`gc` 只报告不落盘，覆盖 `--yes` |
+| `--yes` | bool | `false` | 否 | `rm`、`gc` 真正落盘；不带时只预览 |
+| `--orphan-blocks` | bool | `false` | 否 | `gc` 附带删除不被任何快照引用的远端块对象 |
+| `--orphan-grace` | duration | `24h` | 否 | `gc --orphan-blocks` 的最小区块年龄，不得小于 0，且必须与 `--orphan-blocks` 一起给 |
 
-- `--endpoint`：string，默认取 `TRAINCACHE_OBJSTORE_ENDPOINT`，未设置时为 `127.0.0.1:9000`，可选。S3 兼容端点，不带 scheme。
-- `--access-key`：string，默认取 `TRAINCACHE_OBJSTORE_ACCESS_KEY`，可选。静态 AK。
-- `--secret-key`：string，默认取 `TRAINCACHE_OBJSTORE_SECRET_KEY`，可选。静态 SK。
-- `--bucket`：string，默认取 `TRAINCACHE_OBJSTORE_BUCKET`，未设置时为 `traincache`，可选。单桶。
-- `--secure`：bool，默认取 `TRAINCACHE_OBJSTORE_SECURE`，可选。用 TLS 连对象存储。
+前五个对象存储 flag 对所有动词可用。各动词额外允许的 flag：
 
-按命令划分的参数：
+| 动词 | 额外允许的 flag |
+|---|---|
+| `ls datasets`、`ls snapshots` | 无 |
+| `ls entries` | `--prefix`、`--limit` |
+| `stat` | `--path` |
+| `rm` | `--path`、`--prefix`、`--dry-run`、`--yes` |
+| `gc` | `--dry-run`、`--yes`、`--orphan-blocks`、`--orphan-grace` |
 
-- `--prefix`：string，默认空，可选。`ls entries` 按前缀过滤条目，`rm` 按前缀批量删除。
-- `--limit`：int，默认 `0`，可选。`ls entries` 只保留前 n 条，`0` 表示不限，取值不得小于 0。
-- `--path`：string，默认空，可选。`stat` 只统计该路径下的条目，`rm` 是逗号分隔的待删路径。
-- `--dry-run`：bool，默认 `false`，可选。`rm` 与 `gc` 只报告不落盘，覆盖 `--yes`。
-- `--yes`：bool，默认 `false`，可选。`rm` 与 `gc` 真正落盘。
-- `--orphan-blocks`：bool，默认 `false`，可选。`gc` 附带删除远端孤儿块对象。
-- `--orphan-grace`：duration，默认 `24h`，可选。`gc --orphan-blocks` 的最小块龄，必须与 `--orphan-blocks` 同时给出，取值不得小于 0。
+白名单外的 flag 打印 `flag --x does not apply to this command` 与用法，退出 2；`--` 之后的参数全部按位置参数处理。
 
-每个动词有自己的 flag 白名单，白名单外的 flag 打印用法并退出 2；`--` 之后的参数全部按位置参数处理。
+各动词的输出形态：
 
-各命令的输出与语义：
+| 动词 | 输出 |
+|---|---|
+| `ls datasets` | 每行一个数据集名，判据是存在 `dataset/<数据集名>/CURRENT`；无匹配时不输出任何行 |
+| `ls snapshots <ds>` | 每行一个快照 ID，CURRENT 指向的那行行尾加 ` current`；CURRENT 不存在时不加标记 |
+| `ls entries <ds>` | 每行 `<path> <chunk> <size> <fp>` |
+| `stat <ds>` | 打印 `dataset=<ds> snapshot=<id> shards=<n> entries=<n>`；带 `--path` 时追加 `paths=<n> bytes=<n>`，`entries` 按过滤后的条目计，`shards` 仍是当前 manifest 的分片数 |
+| `rm` | 无命中时打印 `nothing to remove`；预览打印 `would remove entries=<n> paths=<n> bytes=<n>`；落盘打印 `removed entries=<n> paths=<n> bytes=<n> snapshot=<id>`，`snapshot` 是本次提交的新快照 ID |
+| `gc` | 触发一次对象存储侧回收，删掉不再被引用的快照对象。孤儿块候选在删除快照对象之前、用删除前的快照集合算好，预览与落盘看到同一批候选 |
 
-- `ls datasets`：每行一个数据集名，判据是存在 `dataset/<数据集名>/CURRENT` 这个键；无匹配时不输出任何行。
-- `ls snapshots <ds>`：每行一个快照 ID，CURRENT 指向的那一行行尾标 ` current`；CURRENT 不存在时所有行都不带标记。
-- `ls entries <ds>`：每行 `<path> <chunk> <size> <fp>`。
-- `stat <ds>`：打印 `dataset=… snapshot=… shards=… entries=…`，只读 CURRENT 与 manifest 两次 GET 就出结果。`stat <ds> --path p` 会下载相关分片，并追加条目级的 `paths=… bytes=…`；条目级总量不在 manifest 里，所以不带 `--path` 时不报这两个数。
-- `rm`：删指定 tar 或前缀下的条目，只走提交新快照这一条路径。读 CURRENT 展开目标条目，把「这次不带它」做成新快照；core 的删除保持精确的 `(path, chunk)` 粒度，`--prefix` 的展开在 CLI 侧完成。没有命中时打印 `nothing to remove`；预览时打印 `would remove entries=… paths=… bytes=…`，落盘时打印 `removed entries=… paths=… bytes=… snapshot=…`，多出的 `snapshot=` 是提交的新快照 ID。
-- `gc`：手动跑一次对象存储侧回收，回收不再被引用的快照对象，`--orphan-blocks` 再清远端孤儿块对象。孤儿候选在删快照对象之前就用删除前的快照集合算好，预览与真正执行看到同一批候选，结果可复现。输出没有 `local_blocks=` 字段：各节点的本地副本由节点侧 Agent 的周期清扫删除（默认 10 分钟，`TRAINCACHE_LOCAL_GC_INTERVAL`），CLI 不提供这个入口。
-
-退出码：
-
-- `0`：成功，或预览正常结束。
-- `1`：运行期错误，包括对象存储故障、数据集没有 CURRENT、CURRENT 段数不符、CURRENT 指向的 manifest 缺失或损坏。
-- `2`：参数校验失败，包括未知动词、`ls` 的子命令不认识、位置参数个数不对、flag 不属于该动词、`--path` 与 `--prefix` 同时给、`rm` 两个都不给、`--limit` 小于 0、`--orphan-grace` 不带 `--orphan-blocks`、`--orphan-grace` 小于 0。
-
-`gc` 的输出口径：
+删除只走提交新快照这条路，`--prefix` 的展开在 CLI 侧完成。
 
 ```
-removed objects=2                                          # 不带 --orphan-blocks
-removed objects=2 orphan_blocks=1 orphan_bytes=67108864    # 带 --orphan-blocks
+traincacheds gc coco
+# would remove objects=2
+traincacheds gc coco --orphan-blocks --yes
+# removed objects=2 orphan_blocks=1 orphan_bytes=67108864
 ```
 
-预览时行首换成 `would remove`，其余字段与真正执行时相同。
+退出码：`0` 成功或预览正常结束；`1` 对象存储故障、数据集没有 CURRENT、CURRENT 段数不符、CURRENT 指向的 manifest 缺失或损坏、`gc --orphan-blocks` 删除块失败；`2` 未知动词、`ls` 子命令不认识、位置参数个数不对、flag 不属于该动词、`rm` 的 `--path` 与 `--prefix` 同时给或都没给、`--limit` 小于 0、`--orphan-grace` 不带 `--orphan-blocks`、`--orphan-grace` 小于 0、带值 flag 缺值。
+
+## 边界与失败处理
+
+| 场景 | 表现 | 处理 |
+|---|---|---|
+| flag 写在子命令之前 | `traincache --endpoint X prefetch ...` 被当成未知子命令 | 退出 2 |
+| `--endpoint` 与 `--node` 同时给 | `--endpoint` 优先，直接用它建连 | `--node` 只填进请求 |
+| `--node` 与实际目标不符 | 请求带的是 CLI 填的节点名 | CLI 只校验非空，由 Agent 拒绝 |
+| 控制面不可达或返回非 200 | 寻址失败 | 退出 1 |
+| 候选地址逐个试连全部失败 | 寻址失败 | 退出 1，端口可连但没有 Agent 应答不算连上 |
+| RPC 返回错误状态码 | 状态码不区分，统一归入寻址失败 | 退出 1 |
+| 快照里找不到分片 | `--files` 一个条目都没命中 | stderr 打印分片名清单，退出 1 |
+| `--chunks` 与 `--files` 同时给或都没给 | 块来源二选一被破坏 | 退出 2 |
+| `--files` 缺 `--dataset` | 分片无法展开 | 退出 2 |
+| 桶里已有格式声明且与 `--chunk-size` 不同 | 声明值优先 | 退出 1 |
+| 并发首次发布同一空桶 | 条件写只有一个进程写成功 | 其余进程回读已有声明 |
+| tar 内文件名重复 | `ErrDuplicatePath` | 退出 1 |
+| `traincacheds` 的数据集没有 CURRENT | 无快照可统计 | 退出 1 |
+| `traincacheds` 的 flag 不属于该动词 | 白名单外的 flag | 退出 2 |
+| `rm` 的 `--path` 与 `--prefix` 同时给或都没给 | 待删除集合不唯一 | 退出 2 |
+| `gc --orphan-grace` 不带 `--orphan-blocks` | 参数组合无效 | 退出 2 |
+
+## 外部依赖与代码锚点
+
+| 锚点 | 行为 | 位置 |
+|---|---|---|
+| 子命令分发 | `traincache` 的五个子命令与退出码 | agent/cmd/traincache/main.go:52-96 |
+| 预取 | flag 校验、`--files` 展开与请求组装 | agent/cmd/traincache/main.go:98-190 |
+| 节点状态 | `GetNodeStatus` 调用与两列表格输出 | agent/cmd/traincache/main.go:211-257 |
+| 预热状态 | `GetPreheatStatus` 调用与两列表格输出 | agent/cmd/traincache/main.go:259-305 |
+| 快照列举 | `ListSnapshot` 调用、聚合与明细两种输出 | agent/cmd/traincache/main.go:307-442 |
+| 退出码映射 | gRPC 状态码到退出码的归并 | agent/cmd/traincache/main.go:495-523 |
+| 优先级与状态项解析 | 枚举值的宽松解析与非法值文案 | agent/cmd/traincache/main.go:525-560 |
+| 分片与块清单解析 | `--files` 命中与 `--chunks` 切分 | agent/cmd/traincache/main.go:562-619 |
+| 控制面候选查询 | 候选地址数组的获取与错误文案 | agent/cmd/traincache/resolve.go:124-186 |
+| 试连 | 单个候选的连通判据 | agent/cmd/traincache/resolve.go:78-122 |
+| `resolve` 子命令 | 只查询控制面、不试连 | agent/cmd/traincache/resolve.go:188-223 |
+| 桶格式声明 | 条件写、回读与声明校验 | core/cmd/trainpublish/format.go:46-124 |
+| DataSet 文件校验 | 只校验模式的比对 | core/cmd/trainpublish/format.go:125-148 |
+| 发布主流程 | 切块、上传、提交快照 | core/cmd/trainpublish/main.go:77-197 |
+| 环境变量回退 | flag 显式值优先于环境变量 | core/cmd/trainpublish/main.go:272-287 |
+| 动词分发 | `ls`、`stat` 的动词与位置参数校验 | core/cmd/traincacheds/main.go:114-211 |
+| flag 白名单 | 不属于该动词的 flag 的拒绝 | core/cmd/traincacheds/main.go:286-318 |
+| CURRENT 读取 | 数据集当前快照的定位与错误文案 | core/cmd/traincacheds/main.go:520-533 |
+| manifest 读取 | 快照 manifest 的载入与损坏判据 | core/cmd/traincacheds/main.go:534-554 |
+| 删除与回收 | `rm` 与 `gc` 的候选计算与落盘 | core/cmd/traincacheds/rmgc.go:17-231 |

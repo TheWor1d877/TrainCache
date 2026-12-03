@@ -21,9 +21,9 @@ import (
 // MutateCheckpointPath is the HTTP path of the checkpoint injection webhook.
 const MutateCheckpointPath = "/mutate-checkpoint"
 
-// Pod selection and injection annotations (docs/10.1 §4.2).
+// Pod selection and injection annotations (docs/9.1 §4.2).
 const (
-	// CheckpointEnabledLabel 的值是同 namespace 的 ConfigMap 名（D24）。
+	// CheckpointEnabledLabel 的值是同 namespace 的 ConfigMap 名（D66）。
 	// 启用与配置来源合在这一个 label 上：objectSelector 只按键是否存在匹配，
 	// annotation 进不了选择器，两个标记并列时「配了配置忘配 label」是无声
 	// 失败，合一个之后写错的下一步是准入拒绝。
@@ -60,7 +60,7 @@ const (
 	checkpointSecretName = "traincache-checkpoint"
 )
 
-// ConfigMap keys and defaults (docs/10.1 §4.2).
+// ConfigMap keys and defaults (docs/9.1 §4.2).
 const (
 	keyPlugin            = "plugin"
 	keyBackendEndpoint   = "backendEndpoint"
@@ -83,7 +83,7 @@ const (
 
 // CheckpointMutator injects a checkpointd sidecar into Pods labeled
 // traincache.io/checkpoint, whose value names the ConfigMap to read backend
-// configuration from (D24). Unlike PodMutator it rejects Pods that look
+// configuration from (D66). Unlike PodMutator it rejects Pods that look
 // enabled but cannot be resolved, because a half-configured sidecar would
 // silently lose checkpoints.
 type CheckpointMutator struct {
@@ -505,7 +505,7 @@ func applyCheckpointInjection(pod *corev1.Pod, cmName string, cfg checkpointConf
 			{Name: "TASK_ID", Value: taskID},
 			{Name: "RANK", Value: strconv.Itoa(rank)},
 			{Name: "WORLD_SIZE", Value: strconv.Itoa(worldSize)},
-			// D26：checkpointd 没有 API server 访问，读不到自己的 Pod label，
+			// D78：checkpointd 没有 API server 访问，读不到自己的 Pod label，
 			// 跨链路日志对账要的 Job 名由准入写成字面量。裸 Pod 两个 label
 			// 都没有时写空串而不省略：消费侧不必分支判断变量存在性，也没有
 			// 可猜的默认值，空串明确表示「该 Pod 不属于任何 Job」。

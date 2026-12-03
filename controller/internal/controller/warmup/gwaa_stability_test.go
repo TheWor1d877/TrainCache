@@ -4,7 +4,7 @@ package warmup
 // pinned to one WarmupTask generation. With a fresh random draw per poll, an
 // all-zero readiness table reshuffles the preference order every reconcile, so
 // the target set flips and the previous submits are cancelled as target_shrink
-// until t_max expires (docs/7.2 D32).
+// until t_max expires (docs/7.2 D82).
 
 import (
 	"math/rand"
@@ -44,7 +44,7 @@ func TestGwaaRandPinnedToTaskGeneration(t *testing.T) {
 	other := d32ColdTask()
 	other.UID = "uid-2"
 	if r.gwaaRand(other).Intn(1<<30) == r.gwaaRand(task).Intn(1<<30) {
-		t.Fatal("different tasks share a seed, so the D32 randomization is gone")
+		t.Fatal("different tasks share a seed, so the D82 randomization is gone")
 	}
 
 	bumped := d32ColdTask()

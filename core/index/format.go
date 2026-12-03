@@ -1,6 +1,6 @@
 // Package index 是路径索引层：快照、分片、提交、刷新、回收（design.md《索引条目与对象布局》）。
 //
-// 对象存储键布局（design.md《索引条目与对象布局》、decisions.md D8）：
+// 对象存储键布局（design.md《索引条目与对象布局》、decisions.md D6）：
 //
 //	<bucket>/
 //	└── dataset/<name>/
@@ -8,7 +8,7 @@
 //	    ├── snapshots/<snapID>/shard-<fp8>.idx      # fp8 = 分片内容 xxh3 前 8 字节 hex
 //	    └── CURRENT                                 # 内容："<snapID> <manifestFP8>"（空格分隔，无换行）
 //
-// 快照逻辑上是完整快照、物理上复用旧分片（decisions.md D6）：内容未变的分片在对象存储中
+// 快照逻辑上是完整快照、物理上复用旧分片（decisions.md D4）：内容未变的分片在对象存储中
 // 只有一个对象（键含内容指纹），新快照的 manifest 直接引用首次创建它的快照目录下的对象，
 // 对象键跨快照保持不变、无需重传。
 package index
@@ -31,10 +31,10 @@ import (
 
 // Config 是 index 包的全局配置（默认值见 DefaultConfig；design.md《默认值》）。
 type Config struct {
-	ChunkSize          int64         // 块切分粒度，默认 64 MiB（decisions D4）
+	ChunkSize          int64         // 块切分粒度，默认 64 MiB（decisions D2）
 	MaxEntriesPerShard int           // 分片条目上限，默认 100_000（doc/5.0 硬约束）
 	CommitMaxAttempts  int           // 条件提交冲突重试上限，默认 5
-	RetainSnapshots    int           // GC 保留窗口，默认 3（CURRENT + 2，decisions D14）
+	RetainSnapshots    int           // GC 保留窗口，默认 3（CURRENT + 2，decisions D12）
 	RefreshInterval    time.Duration // Catalog 后台刷新周期，默认 5 s
 	// ReaderGrace 是读者 claim 的有效期：UpdatedAt 超过该时长的 claim 整体忽略
 	// （视为读者已死）。零值/负值回退为 2*RefreshInterval（默认 10 s，6.1《快照与回收》）。
@@ -143,9 +143,9 @@ func (e *Entry) UnmarshalJSON(b []byte) error {
 
 // ShardRef 是 manifest 中对一个索引分片的引用。
 type ShardRef struct {
-	Key         string `json:"key"`      // 分片对象键（内容寻址，文件名部分 shard-<fp8>.idx）；未变更分片跨快照复用同一对象键（D18）
-	MinPath     string `json:"min_path"` // 分片内首条 Entry 的 Path（条目按 (path,chunk) 字典序；D22）
-	MaxPath     string `json:"max_path"` // 分片内末条 Entry 的 Path（D22）
+	Key         string `json:"key"`      // 分片对象键（内容寻址，文件名部分 shard-<fp8>.idx）；未变更分片跨快照复用同一对象键（D14）
+	MinPath     string `json:"min_path"` // 分片内首条 Entry 的 Path（条目按 (path,chunk) 字典序；D15）
+	MaxPath     string `json:"max_path"` // 分片内末条 Entry 的 Path（D15）
 	Entries     int64  `json:"entries"`  // 该分片条目数
 	Fingerprint string `json:"fp"`       // 分片内容 xxh3-128（hex），下载后完整性验证用
 }
@@ -208,13 +208,13 @@ type shardSlice struct {
 	data    []byte
 	fp      string // 完整 32 字符小写 hex
 	count   int    // 条目数
-	minPath string // 首条 Entry 的 Path（排序后；D22）
-	maxPath string // 末条 Entry 的 Path（排序后；D22）
+	minPath string // 首条 Entry 的 Path（排序后；D15）
+	maxPath string // 末条 Entry 的 Path（排序后；D15）
 }
 
 // buildShards 将条目按 (path, chunk) 字典序排序后按条目数切分（range-based）并编码为
 // JSON 数组分片，每片条目数 ≤ maxEntries（design.md《索引条目与对象布局》）；每片的路径范围
-// （首末条 Path）随分片一并返回（D22）。
+// （首末条 Path）随分片一并返回（D15）。
 func buildShards(entries []Entry, maxEntries int) ([]shardSlice, error) {
 	sorted := append([]Entry(nil), entries...)
 	sort.Slice(sorted, func(i, j int) bool {
@@ -253,7 +253,7 @@ func unmarshalEntries(b []byte) ([]Entry, error) {
 	return entries, nil
 }
 
-// formatCurrent 组装 CURRENT 内容："<snapID> <manifestFP8>"（空格分隔、无换行，D8）。
+// formatCurrent 组装 CURRENT 内容："<snapID> <manifestFP8>"（空格分隔、无换行，D6）。
 func formatCurrent(snapID string, manifestFP8 string) string {
 	return snapID + " " + manifestFP8
 }

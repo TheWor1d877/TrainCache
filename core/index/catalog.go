@@ -41,7 +41,7 @@ type Catalog struct {
 	state atomic.Pointer[snapshotState]
 }
 
-// NewCatalog 构造绑定到单个数据集 dataset 的 Catalog（D17：Refresh/Lookup 无 dataset
+// NewCatalog 构造绑定到单个数据集 dataset 的 Catalog（D13：Refresh/Lookup 无 dataset
 // 参数，数据集在构造时绑定）；cfg 的零值字段回退 DefaultConfig 默认值。
 func NewCatalog(store objectstore.Store, dataset string, cfg Config) *Catalog {
 	cfg = cfg.withDefaults()
@@ -126,8 +126,8 @@ func (c *Catalog) refreshLocked(ctx context.Context) (snapID string, switched bo
 	return m.SnapshotID, true, nil
 }
 
-// LoadPrefixes 按前缀加载索引分片（D23）：读 CURRENT → 下载 manifest（仅 ShardRef 列表，
-// 体积小，全量）→ 仅下载、校验、加载与任一 prefix 路径前缀匹配相关的分片（D22 范围判定：
+// LoadPrefixes 按前缀加载索引分片（D16）：读 CURRENT → 下载 manifest（仅 ShardRef 列表，
+// 体积小，全量）→ 仅下载、校验、加载与任一 prefix 路径前缀匹配相关的分片（D15 范围判定：
 // 分片相关 ⟺ MaxPath ≥ prefix 且 (MinPath ≤ prefix 或 MinPath 以 prefix 开头)）→
 // 构建局部内存映射 → atomic.Pointer 原子切换。空 prefixes = 不加载任何分片（映射为空）；
 // 含空串元素 = 匹配一切（全量）。失败不动旧映射。与 Refresh/Start 为互斥使用模式
@@ -197,7 +197,7 @@ func (c *Catalog) List(ctx context.Context, prefix string) ([]Entry, error) {
 		return nil, err
 	}
 
-	// 分片是加载单元、片内路径范围可跨前缀（D22）：片内不匹配 prefix 的条目在此剔除。
+	// 分片是加载单元、片内路径范围可跨前缀（D15）：片内不匹配 prefix 的条目在此剔除。
 	entries := make([]Entry, 0)
 	for _, ref := range m.Shards {
 		if !shardMatchesPrefix(ref, prefix) {
@@ -286,7 +286,7 @@ func (c *Catalog) loadShardEntries(ctx context.Context, ref ShardRef) ([]Entry, 
 	return es, nil
 }
 
-// shardMatchesAnyPrefix 判断分片是否与 prefixes 中任一前缀相关（多前缀取并集；D22 判定式）。
+// shardMatchesAnyPrefix 判断分片是否与 prefixes 中任一前缀相关（多前缀取并集；D15 判定式）。
 func shardMatchesAnyPrefix(ref ShardRef, prefixes []string) bool {
 	for _, p := range prefixes {
 		if shardMatchesPrefix(ref, p) {
@@ -296,7 +296,7 @@ func shardMatchesAnyPrefix(ref ShardRef, prefixes []string) bool {
 	return false
 }
 
-// shardMatchesPrefix 是 D22 的相关判定公式：分片相关 ⟺
+// shardMatchesPrefix 是 D15 的相关判定公式：分片相关 ⟺
 // MaxPath ≥ prefix 且 (MinPath ≤ prefix 或 MinPath 以 prefix 开头)。
 // 空串 prefix 恒相关（strings.HasPrefix(x, "") 恒真），即"匹配一切"。
 func shardMatchesPrefix(ref ShardRef, prefix string) bool {
@@ -342,7 +342,7 @@ func (c *Catalog) SnapID() string {
 // RefreshManifest 是无活跃前缀时的轻量跟随（6.1《快照与回收》）：读 CURRENT 并下载、校验
 // manifest（校验链同 Refresh：manifest 指纹与 snapshot_id 必须与 CURRENT 一致），
 // 不下载任何分片；成功后原子切换 snapID 与空 entries（旧映射整体作废）。
-// 防线（D60）：CURRENT 的 snapID 与现有快照一致且现有 entries 非空时为空操作——
+// 防线（D34）：CURRENT 的 snapID 与现有快照一致且现有 entries 非空时为空操作——
 // 不切换、不清空、不触发 OnSnapshotChange（无前缀线索不得拆掉同快照已加载的映射）。
 //
 // 前置条件：与 Refresh/LoadPrefixes 互斥使用，由 Catalog 内部 mu 串行化。

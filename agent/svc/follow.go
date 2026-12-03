@@ -1,6 +1,6 @@
 package svc
 
-// follow.go:R1 前缀感知快照跟随、R2 读者声明的装配侧接线(设计《快照与回收》)。
+// follow.go:D45 前缀感知快照跟随、D38 读者声明的装配侧接线(设计《快照与回收》)。
 // 冻结语义:每个 dataset 一个 Catalog.Follow(周期 = Config.IndexRefreshInterval),
 // prefixes 取该 dataset 最近订单的路径;快照切换经 OnSnapshotChange 立即声明,
 // 单轮失败经 OnSnapshotError 计错误并保持旧映射(由 core 保证)。
@@ -155,14 +155,14 @@ func (a *Agent) snapshotSources() []datasetSnapshot {
 	return out
 }
 
-// StartBackground 启动 Agent 的后台循环:采集层(inotify/热度,D63 起无 ring 也启动)、
-// 快照跟随(R1)、读者心跳(R2)与本地副本清扫(docs/5.1-design.md《回收》);必须在 agentd 的 signal ctx 下
+// StartBackground 启动 Agent 的后台循环:采集层(inotify/热度,D48 起无 ring 也启动)、
+// 快照跟随(D45)、读者心跳(D38)与本地副本清扫(docs/5.1-design.md《回收》);必须在 agentd 的 signal ctx 下
 // 调用。ctx 取消时停止后台循环,并对已知 dataset best-effort Withdraw。
 func (a *Agent) StartBackground(ctx context.Context) {
 	if a.Collector != nil {
 		a.Collector.Start(ctx)
 	}
-	// 8.1 §3.3/§4.2:下载与缓存两类汇总共用这一个 60s 调度器(单 ticker)。
+	// logging.md 的汇总行一节:下载与缓存两类汇总共用这一个 60s 调度器(单 ticker)。
 	if a.LogAgg != nil {
 		a.LogAgg.Start(ctx)
 	}

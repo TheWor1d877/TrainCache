@@ -10,7 +10,7 @@ import (
 )
 
 // TestOnLocalOpenAfterPut:下载成功后在 cs.Open 读回校验之前以最终指纹调用 OnLocalOpen
-// (D49:Agent 侧据此把 fetch 自身的读回打开登记为自打开)。nil 钩子安全由其余用例覆盖。
+// (Agent 侧据此把 fetch 自身的读回打开登记为自打开)。nil 钩子安全由其余用例覆盖。
 func TestOnLocalOpenAfterPut(t *testing.T) {
 	cs, _ := newTestCAS(t)
 	store := objectstore.NewMock()

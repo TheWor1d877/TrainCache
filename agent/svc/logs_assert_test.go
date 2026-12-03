@@ -1,6 +1,6 @@
 package svc
 
-// Log assertions for docs/8.1 §4.2. These tests drive the
+// Log assertions for docs/logging.md 的汇总行一节. These tests drive the
 // production code paths (preheat lifecycle + evictor round + agentd startup)
 // and assert the structured JSON records (message + required fields), so
 // renaming a message or dropping a field fails here.
@@ -292,7 +292,7 @@ func TestPreheatUpdateWindowLogs(t *testing.T) {
 // 4. Cancel 存在 + 不存在 两种路径
 // ————————————————————————————————————————————————————
 
-// TestPreheatCancelLogs: Cancel 存在的任务 → "任务取消(撤回未完成的下载,D62)" Info；
+// TestPreheatCancelLogs: Cancel 存在的任务 → "任务取消(撤回未完成的下载,D47)" Info；
 // Cancel 不存在的 task_id → "取消不存在的任务(幂等空操作)" Info。
 func TestPreheatCancelLogs(t *testing.T) {
 	buf := m12CaptureLogs(t)
@@ -316,7 +316,7 @@ func TestPreheatCancelLogs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Cancel 存在: %v", err)
 	}
-	recCancel := m12FindLog(t, buf, "preheat: 任务取消(撤回未完成的下载,D62)")
+	recCancel := m12FindLog(t, buf, "preheat: 任务取消(撤回未完成的下载,D47)")
 	m12RequireLevel(t, recCancel, "INFO")
 	m12RequireFields(t, recCancel, "task_id", "generation", "state", "withdrawn_blocks")
 	if recCancel["task_id"] != "task-cancel-exist" {

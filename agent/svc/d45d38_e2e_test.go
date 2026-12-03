@@ -1,10 +1,10 @@
 package svc
 
-// r1r3_e2e_test.go 是 R1/R2/R4(design 设计《快照与回收》 §5.9–设计《快照与回收》)的永久回归:
-//  - R1:CURRENT 更新后 Catalog 在刷新周期内切到新快照并加载映射;刷新失败保持
+// d45d38_e2e_test.go 是 D45/D38/D40(design《快照与回收》)的永久回归:
+//  - D45:CURRENT 更新后 Catalog 在刷新周期内切到新快照并加载映射;刷新失败保持
 //        旧映射且累加 index_refresh_total{result="error"};同一 dataset 只启动一个 Follow。
-//  - R2:周期心跳写出当前 snapID 的 claim;生命周期 ctx 取消后写出 Withdraw claim。
-//  - R4:ObjstoreProbeConditionalWrite 开关接线,指标仅在支持时为 1,不支持时仍可启动。
+//  - D38:周期心跳写出当前 snapID 的 claim;生命周期 ctx 取消后写出 Withdraw claim。
+//  - D40:ObjstoreProbeConditionalWrite 开关接线,指标仅在支持时为 1,不支持时仍可启动。
 // 复用 follow_test.go 的装配/提交装置与 orders_test.go 的 waitFor。
 
 import (
@@ -35,9 +35,9 @@ func installTestOrder(b *datasetBundle, ds, path string) {
 	b.mu.Unlock()
 }
 
-// TestR1R2E2E_FollowDeclareHeartbeatWithdraw 覆盖 R1 的快照切换与 R2 的 claim 生命周期:
+// TestD45D38E2E_FollowDeclareHeartbeatWithdraw 覆盖 D45 的快照切换与 D38 的 claim 生命周期:
 // CURRENT 更新后 ≤ 刷新周期内切换映射;心跳/切换回调写出 claim;ctx 取消写 Withdraw。
-func TestR1R2E2E_FollowDeclareHeartbeatWithdraw(t *testing.T) {
+func TestD45D38E2E_FollowDeclareHeartbeatWithdraw(t *testing.T) {
 	const interval = 20 * time.Millisecond
 	ag := newFollowAgent(t, interval, false)
 	const ds = "r1r2-e2e"
@@ -95,9 +95,9 @@ func TestR1R2E2E_FollowDeclareHeartbeatWithdraw(t *testing.T) {
 	})
 }
 
-// TestR1R2E2E_FollowFailureKeepsOldMapping:CURRENT 指向缺失 manifest 时刷新失败,
+// TestD45D38E2E_FollowFailureKeepsOldMapping:CURRENT 指向缺失 manifest 时刷新失败,
 // 旧映射保持可用且 index_refresh_total{result="error"} 递增。
-func TestR1R2E2E_FollowFailureKeepsOldMapping(t *testing.T) {
+func TestD45D38E2E_FollowFailureKeepsOldMapping(t *testing.T) {
 	const interval = 20 * time.Millisecond
 	ag := newFollowAgent(t, interval, false)
 	const ds = "r1r2-err"
@@ -131,9 +131,9 @@ func TestR1R2E2E_FollowFailureKeepsOldMapping(t *testing.T) {
 	}
 }
 
-// TestR1R2E2E_FollowOncePerDataset:同一 dataset 只启动一个 Follow(重复
+// TestD45D38E2E_FollowOncePerDataset:同一 dataset 只启动一个 Follow(重复
 // StartBackground、重复 bundleFor 均不得新增)。
-func TestR1R2E2E_FollowOncePerDataset(t *testing.T) {
+func TestD45D38E2E_FollowOncePerDataset(t *testing.T) {
 	ag := newFollowAgent(t, 50*time.Millisecond, false)
 	const ds = "r1r2-once"
 	ctx, cancel := context.WithCancel(context.Background())
@@ -155,9 +155,9 @@ func TestR1R2E2E_FollowOncePerDataset(t *testing.T) {
 	}
 }
 
-// TestR4E2E_ConditionalWriteProbeGauge:开关关闭时不探测(gauge=0);开启且后端支持
+// TestD40E2E_ConditionalWriteProbeGauge:开关关闭时不探测(gauge=0);开启且后端支持
 // 条件写时 gauge=1;开启但后端忽略条件写时 gauge=0 且装配不失败。
-func TestR4E2E_ConditionalWriteProbeGauge(t *testing.T) {
+func TestD40E2E_ConditionalWriteProbeGauge(t *testing.T) {
 	t.Run("disabled", func(t *testing.T) {
 		ag := newFollowAgent(t, 50*time.Millisecond, false)
 		if got := testutil.ToFloat64(ag.Metrics.ObjectstoreConditionalWriteSupported()); got != 0 {

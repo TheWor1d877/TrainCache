@@ -11,10 +11,10 @@ import (
 	"time"
 )
 
-// 本文件覆盖 10.3 覆盖矩阵里的「续传跨进程」一行：续传状态必须能跨进程存活。
+// 本文件覆盖 8.3 覆盖矩阵里的「续传跨进程」一行：续传状态必须能跨进程存活。
 // 子进程写完已确认分片后被 SIGKILL，下一次运行读到的仍是那些已确认分片，
-// 并从最后一个已确认分片之后继续写，不重写已确认的行（design 10.1「数据格式」、
-// 10.2 D16）。这里锁的是 plugin.AppendPart 的 fsync 与 LoadParts 的
+// 并从最后一个已确认分片之后继续写，不重写已确认的行（design 8.1「数据格式」、
+// 8.2 D134）。这里锁的是 plugin.AppendPart 的 fsync 与 LoadParts 的
 // 末行丢弃语义，跨进程这一层由真实子进程（不是 goroutine）承担。
 
 const resumeStateEnv = "TC_RESUME_STATE_DIR"

@@ -1,14 +1,14 @@
 # S3 merge gateway. Single replica on purpose: in-flight GET coalescing only
 # holds inside one process (K2), so no HPA and `replicas` must stay 1.
 #
-# strategy=Recreate (D14): a single-replica rollout would leave the old and the
+# strategy=Recreate (D113): a single-replica rollout would leave the old and the
 # new Pod behind two different coalescing registries, and a maxSurge Pod would
 # split the fan-out across both. Stopping once is cheaper than a broken
 # in-flight GET. On SIGTERM the process flips /readyz to 503, stops accepting
 # connections and drains in-flight requests for 30s, so
 # terminationGracePeriodSeconds is 40 (design 6.6).
 #
-# S3 and both probes share :9413 (D25). /debug/loglevel is bound to
+# S3 and both probes share :9413 (D128). /debug/loglevel is bound to
 # 127.0.0.1:6060 by the process and is deliberately not exposed here or in the
 # Service.
 #
@@ -136,7 +136,7 @@ spec:
             - name: gateway-cache
               mountPath: /var/lib/traincache-gateway/cache
       volumes:
-        # Disk cache layer (D35): the cache root is a code constant, so the
+        # Disk cache layer (D120): the cache root is a code constant, so the
         # manifest only mounts a writable volume onto it. No sizeLimit: the
         # gateway enforces its own quotas and evicts blocks itself, kubelet
         # eviction would turn cache pressure into a scheduling event.

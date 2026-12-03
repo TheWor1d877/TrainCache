@@ -101,7 +101,7 @@ func (s *Sub) Close() {
 	e.doRelease(buf, fn)
 }
 
-// Pos 返回订阅者当前的绝对读偏移，供踢出日志使用（design 9.1「日志与可观测性」）。
+// Pos 返回订阅者当前的绝对读偏移，供踢出日志使用（design 8.1「日志与可观测性」）。
 func (s *Sub) Pos() int64 {
 	e := s.entry
 	e.mu.Lock()

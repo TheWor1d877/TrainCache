@@ -13,7 +13,7 @@
 # CORRUPT, and checkpointd exits with code 3 once RESTORE_GIVE_UP_AFTER is
 # reached. The workload is a Job: the run proves each give-up exit counts as a
 # container restart against backoffLimit and that the Job turns Failed with
-# reason BackoffLimitExceeded (10.2 D14).
+# reason BackoffLimitExceeded (8.2 D133).
 #
 # Usage:
 #   ./checkpoint/e2e/run.sh [clean|setup|run|assert|enospc|loop|restore-giveup]   (default: run)
@@ -640,7 +640,7 @@ sidecar_fds() {
     sh -c 'ls /proc/1/fd | wc -l' 2>/dev/null | tr -d '[:space:]'
 }
 
-# run_giveup_scenario 覆盖恢复放弃的出口（10.2 D14）：本地后端的 step-0 有
+# run_giveup_scenario 覆盖恢复放弃的出口（8.2 D133）：本地后端的 step-0 有
 # 合法 manifest 但数据与 sha256 不符，恢复每次都 CORRUPT；checkpointd 到
 # RESTORE_GIVE_UP_AFTER 写一条 reason=restore_give_up 的 ERROR 并以退出码 3
 # 退出。断言 restartPolicy: OnFailure 的 Job 把每次放弃计成一次容器重启、

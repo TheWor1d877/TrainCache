@@ -13,7 +13,7 @@ import (
 )
 
 // Accessible node labels are maintained by humans and are never written by any
-// TrainCache component (decisions D30). The controller only lists Nodes.
+// TrainCache component (decisions D80). The controller only lists Nodes.
 const (
 	AccessibleNodeLabelKey   = "traincache.io/s3-access"
 	AccessibleNodeLabelValue = "true"

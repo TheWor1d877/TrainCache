@@ -23,7 +23,7 @@
 #   缺省值:无档位参数时取 TC_RATE/TC_DELAY;latency 固定 50ms(与既有挂点一致)
 #           —— 无参调用行为与改造前一致(make tc-up / cold_reset.sh 依赖此路径)。
 #
-# burst(D31):burst 与 rate 联动,取"约 0.1 秒的传输量"(config.burst_for_rate):
+# burst(docs/4.3 的带宽是自变量一节):burst 与 rate 联动,取"约 0.1 秒的传输量"(config.burst_for_rate):
 #   100mbit→1250k、300mbit→3750k、1000mbit→12500k。
 #   显式给 burst 时以显式值为准(旧调用形态 tc_apply.sh 300mbit 10ms 1600k 不变);
 #   不给 burst 时按 rate 推导;rate 解析不出 mbit 时退回 config.TC_BURST 并告警。
@@ -69,7 +69,7 @@ rate_to_mbit() {
   printf '%s' "$m"
 }
 
-# ---- burst 推导(D31:burst ≈ 0.1 秒的传输量,与 rate 联动)----
+# ---- burst 推导(docs/4.3 的带宽是自变量一节:burst ≈ 0.1 秒的传输量,与 rate 联动)----
 derive_burst() {   # 用全局 RATE_MBIT;解析不出 mbit 时退回 config.TC_BURST
   if [ -n "$RATE_MBIT" ]; then CFG_BURST "$RATE_MBIT"; else CFG TC_BURST; fi
 }
@@ -281,7 +281,7 @@ if [ "$SELF_TEST" = 1 ]; then self_test; exit $?; fi
 RATE="${POS[0]:-$(CFG TC_RATE)}"
 DELAY="${POS[1]:-$(CFG TC_DELAY)}"
 
-# ---- burst(D31):显式值优先;缺省按 rate 推导(=0.1 秒的传输量)----
+# ---- burst(docs/4.3 的带宽是自变量一节:显式值优先;缺省按 rate 推导(=0.1 秒的传输量))----
 RATE_MBIT="$(rate_to_mbit "$RATE" || true)"
 if [ "${#POS[@]}" -ge 3 ]; then
   BURST="${POS[2]}"

@@ -82,7 +82,7 @@ func decodeLines(t *testing.T, buf *bytes.Buffer) []map[string]any {
 	return lines
 }
 
-// TestJobOnEveryLine 锁住 D26 的注入方式：job 作为 logger 公共字段挂一次，
+// TestJobOnEveryLine 锁住 D136 的注入方式：job 作为 logger 公共字段挂一次，
 // 之后每一行都带上它，调用点不需要各写一遍。
 func TestJobOnEveryLine(t *testing.T) {
 	t.Setenv("JOB", "train-job-7f9c")
@@ -106,7 +106,7 @@ func TestJobOnEveryLine(t *testing.T) {
 	}
 }
 
-// TestEmptyJobFieldIsPresent 锁住 D26 的另一半：JOB 未设置或为空串时
+// TestEmptyJobFieldIsPresent 锁住 D136 的另一半：JOB 未设置或为空串时
 // job 仍以空串出现，日志一行都不能少——字段存在性是按 Job 名对账的前提。
 func TestEmptyJobFieldIsPresent(t *testing.T) {
 	for name, value := range map[string]string{"未设置": "", "空串": "   "} {

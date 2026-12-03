@@ -634,7 +634,7 @@ func TestPollMinUnmetFromGWAA(t *testing.T) {
 		if nodeCount == 0 {
 			t.Fatalf("pod %d has no PodNodeReadiness entries", pod)
 		}
-		// D40 冻结约定：同一 Pod 各条记录 MinUnmet 相同。
+		// D90 冻结约定：同一 Pod 各条记录 MinUnmet 相同。
 		if anyMinUnmet && anyNotMinUnmet {
 			t.Fatalf("pod %d entries disagree on MinUnmet: %v", pod, values)
 		}
@@ -929,7 +929,7 @@ func TestMinUnmetInCRDStatusPatch(t *testing.T) {
 			fetched.Status.PodNodeReadiness)
 	}
 
-	// 2) 同一 Pod 各条 MinUnmet 值相同（D40 冻结约定）。
+	// 2) 同一 Pod 各条 MinUnmet 值相同（D90 冻结约定）。
 	byPod := make(map[int32][]bool)
 	for _, entry := range fetched.Status.PodNodeReadiness {
 		byPod[entry.PodIndex] = append(byPod[entry.PodIndex], entry.MinUnmet)

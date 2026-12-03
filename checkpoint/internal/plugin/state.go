@@ -10,7 +10,7 @@ import (
 	"os"
 )
 
-// PartRecord 是一条续传记录（design 10.1「数据格式」）。前半段字段是分片记录；
+// PartRecord 是一条续传记录（design 8.1「数据格式」）。前半段字段是分片记录；
 // 多文件上传还需要知道上传 id 与对象键，因此增加可选的头字段，旧文件仍可读。
 type PartRecord struct {
 	Kind     string `json:"kind,omitempty"`      // upload 表示头记录，空表示分片

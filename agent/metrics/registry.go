@@ -57,8 +57,8 @@ type Config struct {
 
 // Registry 持有 dataset 白名单与 Prometheus 注册表(七线 23 个 family 在此挂载;
 // 新增 family 的构造/注册/预置见 families.go 的 initSevenLine / initHooksAndEvidence /
-// initGateway;全量 42 个 family,含 两条格式错误线、D44 读 miss 线、
-// D63 订单通道 3 个与 9.1 网关线 2 个)。
+// initGateway;全量 42 个 family,含 两条格式错误线、D33 读 miss 线、
+// D48 订单通道 3 个与 8.1 网关线 2 个)。
 type Registry struct {
 	whitelist map[string]struct{}
 	reg       *prometheus.Registry
@@ -74,7 +74,7 @@ type Registry struct {
 	// M3 预取线(New 内 MustRegister;队列深度构造时预置 4 个子指标为 0)。
 	prefetchQueueDepth *prometheus.GaugeVec     // labels=["priority"]∈{P0..P3}
 	prefetchCursor     prometheus.Gauge         // 值 = 游标块的 chunk 号
-	stageSwitchStall   *prometheus.HistogramVec // stage_switch_eta_seconds;labels=["dataset"](M9/D46 补);prometheus.DefBuckets
+	stageSwitchStall   *prometheus.HistogramVec // stage_switch_eta_seconds;labels=["dataset"](M9/D63 补);prometheus.DefBuckets
 
 	// 七线新增 20 个 family(设计《指标清单》;M6;New 内构造/注册/预置,打点 API 见 families.go)。
 	// ① 命中率线。
@@ -93,7 +93,7 @@ type Registry struct {
 	gcSweeps         *prometheus.CounterVec // dataset,result∈{success,error}
 	gcBlocksRemoved  *prometheus.CounterVec // dataset,result 固定 success
 	gcObjectsRemoved *prometheus.CounterVec // dataset,result 固定 success
-	// R3(设计《快照与回收》):protected manifest 不可用导致本轮块删除跳过。
+	// D39(设计《快照与回收》):protected manifest 不可用导致本轮块删除跳过。
 	indexSweepSkipped *prometheus.CounterVec // dataset,reason∈{manifest_unavailable,other}
 	// ⑤ 磁盘淘汰线。
 	evictBlocks           *prometheus.CounterVec // dataset,result∈{normal,danger}
@@ -106,10 +106,10 @@ type Registry struct {
 	rescanProgress prometheus.Gauge     // 无标签
 	quarantined    *prometheus.GaugeVec // dataset
 	diskUsageRatio *prometheus.GaugeVec // dataset
-	// capacityBytes 是字节累计 gauge(设计《回收与磁盘淘汰》D58;source∈{disk,bytes})。
+	// capacityBytes 是字节累计 gauge(设计《回收与磁盘淘汰》D43;source∈{disk,bytes})。
 	capacityBytes *prometheus.GaugeVec
 
-	// M8/D44:读 miss 线(不带 dataset)。
+	// M8/D33:读 miss 线(不带 dataset)。
 	hookReadMiss *prometheus.CounterVec // reason∈{absent,corrupt}
 
 	// M9~:8 个证据/阶段 family。
@@ -122,15 +122,15 @@ type Registry struct {
 	consumptionAdvance   *prometheus.CounterVec   // dataset,source
 	fetchBandwidthLimit  *prometheus.GaugeVec     // dataset
 
-	// R4(设计《快照与回收》):对象存储条件写探测结果(0/1,无标签)。
+	// D40(设计《快照与回收》):对象存储条件写探测结果(0/1,无标签)。
 	objectstoreConditionalWriteSupported prometheus.Gauge
 
-	// D63 订单通道(设计《订单通道降级》):每源状态计数、源回收与丢单计数。
+	// D48 订单通道(设计《订单通道降级》):每源状态计数、源回收与丢单计数。
 	ordersourceStates *prometheus.GaugeVec   // node,state∈{discovered,healthy,stalled}
 	ordersourceEnded  *prometheus.CounterVec // node,reason∈{missing_ttl,stale_file}
 	ordersDropped     *prometheus.CounterVec // reason∈{resync,corrupt,invalid}
 
-	// 9.1 网关线(§7.4;New 内构造/注册/预置,打点 API 见 families.go)。
+	// 8.1 网关线(§7.4;New 内构造/注册/预置,打点 API 见 families.go)。
 	sourceMode      prometheus.Gauge       // 无标签;0=直连、1=网关,构造时预置 0
 	gatewayFallback *prometheus.CounterVec // reason∈{unavailable,timeout,transport},构造时预置三个子指标为 0
 
@@ -164,11 +164,11 @@ func New(cfg Config) *Registry {
 		node:      cfg.Node,
 		formatErrors: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: ordersourceFormatErrorsName,
-			Help: "ordersource ring 头格式错误累计次数(reason=magic|version;decisions D23)",
+			Help: "ordersource ring 头格式错误累计次数(reason=magic|version;decisions D63)",
 		}, []string{"reason"}),
 		hookFormatErrors: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: hookFormatErrorsName,
-			Help: "钩子帧格式错误累计次数(reason=parse|size;decisions D33)",
+			Help: "钩子帧格式错误累计次数(reason=parse|size;decisions D63)",
 		}, []string{"reason"}),
 		cacheRatio: make(map[ratioKey]*hitMiss),
 	}
@@ -178,11 +178,11 @@ func New(cfg Config) *Registry {
 	}, []string{"priority"})
 	r.prefetchCursor = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: prefetchCursorName,
-		Help: "预取器调度游标块的 chunk 号(调度进度,非 Status.Cursor 消费位点;design §5.2/D49)",
+		Help: "预取器调度游标块的 chunk 号(调度进度,非 Status.Cursor 消费位点;design §5.2/D36)",
 	})
 	r.stageSwitchStall = prometheus.NewHistogramVec(prometheus.HistogramOpts{
 		Name:    stageSwitchETAName,
-		Help:    "阶段切换 ETA 秒数(OnStageSwitch 返回的\"切换到新窗口就绪\"预估时间,非实测 stall;dataset 标签;design §5.2/D46)",
+		Help:    "阶段切换 ETA 秒数(OnStageSwitch 返回的\"切换到新窗口就绪\"预估时间,非实测 stall;dataset 标签;design §5.2/D63)",
 		Buckets: prometheus.DefBuckets,
 	}, []string{"dataset"})
 	r.reg.MustRegister(r.formatErrors, r.hookFormatErrors, r.prefetchQueueDepth, r.prefetchCursor, r.stageSwitchStall)
@@ -200,13 +200,13 @@ func New(cfg Config) *Registry {
 	r.stageSwitchStall.WithLabelValues(otherDatasetLabel)
 	// 七线新增 20 个 family:构造、注册与预置(含 agent_up=1)。
 	r.initSevenLine()
-	// M8/D44 与 M9~ 新增 9 个 family。
+	// M8/D33 与 M9~ 新增 9 个 family。
 	r.initHooksAndEvidence()
-	// D63 订单通道 3 个 family。
+	// D48 订单通道 3 个 family。
 	r.initOrderChannel()
-	// 9.1 网关线 2 个 family(source_mode 预置 0,fallback 预置三个 reason)。
+	// 8.1 网关线 2 个 family(source_mode 预置 0,fallback 预置三个 reason)。
 	r.initGateway()
-	// 日志采样/限流丢弃计数(8.1 §3.3):logging.New 已构造进程采样器时才挂
+	// 日志采样/限流丢弃计数(logging.md 的汇总行一节):logging.New 已构造进程采样器时才挂
 	// Collector,未初始化(如指标包单测)时注册表不多出空 family。
 	if sampler := agentlog.Sampler(); sampler != nil {
 		r.reg.MustRegister(NewLogDroppedCollector(sampler))
@@ -214,20 +214,20 @@ func New(cfg Config) *Registry {
 	return r
 }
 
-// initOrderChannel 构造并注册订单通道 family(D63/设计《订单通道降级》),三个 state、两个 ended reason
+// initOrderChannel 构造并注册订单通道 family(D48/设计《订单通道降级》),三个 state、两个 ended reason
 // 与三个 dropped reason 全部预置为 0(自启动即在 /metrics 可见)。
 func (r *Registry) initOrderChannel() {
 	r.ordersourceStates = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: ordersourceStatesName,
-		Help: "订单通道路数按状态计数(state=discovered|healthy|stalled;design §7.4/D63)",
+		Help: "订单通道路数按状态计数(state=discovered|healthy|stalled;design §7.4/D48)",
 	}, []string{"node", "state"})
 	r.ordersourceEnded = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: ordersourceEndedName,
-		Help: "订单源回收累计次数(reason=missing_ttl|stale_file;design §7.4/D63)",
+		Help: "订单源回收累计次数(reason=missing_ttl|stale_file;design §7.4/D48)",
 	}, []string{"node", "reason"})
 	r.ordersDropped = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: ordersDroppedName,
-		Help: "订单通道丢单累计次数(reason=resync|corrupt|invalid;design §7.4/D63)",
+		Help: "订单通道丢单累计次数(reason=resync|corrupt|invalid;design §7.4/D48)",
 	}, []string{"reason"})
 	r.reg.MustRegister(r.ordersourceStates, r.ordersourceEnded, r.ordersDropped)
 	for _, state := range orderSourceLabels {

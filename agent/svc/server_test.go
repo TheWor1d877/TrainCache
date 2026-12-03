@@ -356,7 +356,7 @@ func TestReflectionListServices(t *testing.T) {
 	}
 }
 
-// TestReportBlocksUnimplemented:块级上报通道保留占位不实现(decisions D67)。
+// TestReportBlocksUnimplemented:块级上报通道保留占位不实现(decisions D53)。
 func TestReportBlocksUnimplemented(t *testing.T) {
 	conn := startServer(t)
 	stream, err := agentpb.NewReportServiceClient(conn).ReportBlocks(context.Background())

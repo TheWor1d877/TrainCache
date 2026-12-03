@@ -236,7 +236,7 @@ func TestRestoreRetriesThenSucceeds(t *testing.T) {
 }
 
 // 放弃期限之前，慢速重试段保持不退出：现场还在，探针保持非 ready，
-// 排障的人还能进去看状态与网络（design 10.2 D14）。
+// 排障的人还能进去看状态与网络（design 8.2 D133）。
 func TestRestoreSlowModeKeepsRunningUntilCancel(t *testing.T) {
 	opts := testOptions(t)
 	log, buf := newTestLogger()
@@ -284,7 +284,7 @@ func TestRestoreSlowModeKeepsRunningUntilCancel(t *testing.T) {
 }
 
 // 到放弃期限仍未成功时放弃并带错误返回：cmd 据此以非零码退出，把失败
-// 交给 Job 记账，而不是让 Pod 停在 Init 占着 GPU（design 10.2 D14）。
+// 交给 Job 记账，而不是让 Pod 停在 Init 占着 GPU（design 8.2 D133）。
 func TestRestoreGivesUpAndExits(t *testing.T) {
 	opts := testOptions(t)
 	log, buf := newTestLogger()
@@ -325,7 +325,7 @@ func TestRestoreGivesUpAndExits(t *testing.T) {
 }
 
 // Run 把放弃错误原样交给进程入口，同时收尾把探针置 failed：
-// 这是 D14 唯一的失败出口，不能被 shutdown 的收尾逻辑吞掉。
+// 这是 D133 唯一的失败出口，不能被 shutdown 的收尾逻辑吞掉。
 func TestRunReturnsGiveUpError(t *testing.T) {
 	opts := testOptions(t)
 	opts.RestoreDeadline = 10 * time.Millisecond
@@ -352,7 +352,7 @@ func TestRunReturnsGiveUpError(t *testing.T) {
 }
 
 // 放弃期限不大于恢复期限时慢速段长度为零，恢复一失败就退出，等于绕过
-// D14 的「保留现场」，所以判配置非法而不是静默取大。
+// D133 的「保留现场」，所以判配置非法而不是静默取大。
 func TestNewRejectsGiveUpNotAfterRestoreDeadline(t *testing.T) {
 	for _, give := range []time.Duration{500 * time.Millisecond, time.Second} {
 		give := give
@@ -370,7 +370,7 @@ func TestNewRejectsGiveUpNotAfterRestoreDeadline(t *testing.T) {
 }
 
 // 多余 rank 由插件枚举带回，WARN 在 checkpointd 侧记：两个插件的 stderr
-// 都不进日志，只有这里能保证行为与日志字段一致（design 10.2 D25）。
+// 都不进日志，只有这里能保证行为与日志字段一致（design 8.2 D135）。
 func TestRestoreWarnsOnRankBeyondWorldSize(t *testing.T) {
 	opts := testOptions(t)
 	log, buf := newTestLogger()

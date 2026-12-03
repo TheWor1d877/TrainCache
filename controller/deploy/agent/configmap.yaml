@@ -30,11 +30,11 @@
 #                              missing key blocks Pod startup.
 #   datasetMetricsWhitelist  — comma-separated DataSet names that keep their own
 #                              metrics label; "" merges every DataSet into the
-#                              "other" label (bounded cardinality, D35).
+#                              "other" label (bounded cardinality, D85).
 #   startupWindowBytes       — Controller-only startup window used to derive K:
 #                              K_window = ceil(startupWindowBytes / chunkSize).
 #   maxFillFraction          — Controller-only share of cacheCapacityBytes that
-#                              all Pods' preheat windows may occupy (D43).
+#                              all Pods' preheat windows may occupy (D93).
 #   objstoreEndpoint         — S3-compatible origin the Agent dials. Cluster
 #                              local MinIO here; COS/OSS/S3 in a real cluster.
 #   objstoreBucket           — the bucket holding the published datasets. Must
